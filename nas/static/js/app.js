@@ -22,6 +22,9 @@ const THEMES = {
 let chart;
 let tempColor = '#FF3B3B';
 let humColor  = '#3B8BFF';
+const COULEUR_PERIMEE = '#9E9E9E';   // courbes grisées quand les mesures n'arrivent plus
+let mesuresAJour = true;
+let horodatages = [];                // "AAAA-MM-JJ HH:MM:SS" de chaque point, pour l'infobulle
 let motDePasse = null;          // gardé en mémoire le temps de la page uniquement
 let seuils = { temp_max: 30, hum_max: 80 };
 let configNAS = null;           // derniers réglages reçus du NAS (pour annuler les modifications)
@@ -74,8 +77,8 @@ function couleurTexte() {
 function appliquerCouleursGraphique() {
     if (!chart) return;
     const fg = couleurTexte();
-    chart.data.datasets[0].borderColor = tempColor;
-    chart.data.datasets[1].borderColor = humColor;
+    chart.data.datasets[0].borderColor = mesuresAJour ? tempColor : COULEUR_PERIMEE;
+    chart.data.datasets[1].borderColor = mesuresAJour ? humColor : COULEUR_PERIMEE;
     chart.options.plugins.legend.labels.color = fg;
     for (const axe of Object.values(chart.options.scales)) {
         axe.ticks.color = fg;
@@ -492,14 +495,54 @@ async function updateSysteme() {
 // ============================================================
 // GRAPHIQUE
 // ============================================================
+// "2026-11-27 14:16:05" → "27/11/2026 14:16:05" (heure du NAS, sans conversion)
+function formaterHorodatage(t, separateur = ' ') {
+    const [date, heure] = t.split(' ');
+    const [a, m, j] = date.split('-');
+    return `${j}/${m}/${a}${separateur}${heure}`;
+}
+
+function formaterDuree(s) {
+    if (s < 3600) return Math.max(1, Math.floor(s / 60)) + ' min';
+    if (s < 86400) return Math.floor(s / 3600) + ' h';
+    const n = Math.floor(s / 86400);
+    return n + (n > 1 ? ' jours' : ' jour');
+}
+
+function afficherEtatMesures(etat) {
+    const message = document.getElementById('etatMesures');
+    const ancienEtat = mesuresAJour;
+    mesuresAJour = etat.a_jour;
+    document.querySelector('.ambiance').classList.toggle('mesures-perimees', !mesuresAJour);
+    if (mesuresAJour) {
+        message.hidden = true;
+    } else {
+        const mesures = etat.mesures;
+        if (mesures.length === 0) {
+            message.textContent = 'Aucune mesure reçue pour le moment.';
+        } else if (etat.age == null) {
+            message.textContent = 'Aucune mesure récente reçue.';
+        } else {
+            const t = mesures[mesures.length - 1].time;
+            const depuis = etat.meme_jour ? t.split(' ')[1] : 'le ' + formaterHorodatage(t, ' à ');
+            message.textContent = `Aucune mesure reçue depuis ${depuis} (il y a ${formaterDuree(etat.age)})`;
+        }
+        message.hidden = false;
+    }
+    if (ancienEtat !== mesuresAJour) appliquerCouleursGraphique();
+}
+
 async function updateData() {
     let res = await fetch('/api');
-    let data = await res.json();
+    let etat = await res.json();
+    let data = etat.mesures;
+    afficherEtatMesures(etat);
     if (data.length > 0) {
         let last = data[data.length - 1];
         document.getElementById('temp').innerText = last.temp + ' °C';
         document.getElementById('hum').innerText = last.hum + ' %';
 
+        horodatages = data.map(d => d.time);
         let labels = data.map(d => d.time.split(' ')[1]);
         let temps = data.map(d => parseFloat(d.temp));
         let hums = data.map(d => parseFloat(d.hum));
@@ -517,8 +560,8 @@ async function updateData() {
                 data: {
                     labels: labels,
                     datasets: [
-                        { label: 'Température (°C)', data: temps, borderColor: tempColor, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y',  tension: 0.3, pointRadius: 2 },
-                        { label: 'Humidité (%)',     data: hums,  borderColor: humColor,  backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y1', tension: 0.3, pointRadius: 2 }
+                        { label: 'Température (°C)', data: temps, borderColor: mesuresAJour ? tempColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y',  tension: 0.3, pointRadius: 2 },
+                        { label: 'Humidité (%)',     data: hums,  borderColor: mesuresAJour ? humColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y1', tension: 0.3, pointRadius: 2 }
                     ]
                 },
                 options: {
@@ -526,7 +569,10 @@ async function updateData() {
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
-                        legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 } } }
+                        legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 } } },
+                        tooltip: { callbacks: {
+                            title: items => items.length ? formaterHorodatage(horodatages[items[0].dataIndex]) : ''
+                        } }
                     },
                     scales: {
                         y:  { type: 'linear', display: true, position: 'left',  suggestedMin: 15, suggestedMax: 35,

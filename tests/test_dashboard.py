@@ -37,6 +37,43 @@ class TestDernieresLignes(unittest.TestCase):
 
 
 @unittest.skipIf(flask is None, "Flask non installé")
+class TestEtatMesures(unittest.TestCase):
+    MESURES = [{"time": "2026-11-27 14:16:05", "temp": 17.1, "hum": 57.8}]
+
+    def etat(self, maintenant):
+        from datetime import datetime
+        return dashboard.etat_mesures(self.MESURES, datetime.fromisoformat(maintenant))
+
+    def test_a_jour(self):
+        etat = self.etat("2026-11-27 14:17:00")
+        self.assertEqual(etat["age"], 55)
+        self.assertTrue(etat["a_jour"])
+        self.assertTrue(etat["meme_jour"])
+
+    def test_perime_le_meme_jour(self):
+        etat = self.etat("2026-11-27 14:21:06")
+        self.assertFalse(etat["a_jour"])
+        self.assertTrue(etat["meme_jour"])
+
+    def test_perime_un_autre_jour(self):
+        etat = self.etat("2026-11-28 08:00:00")
+        self.assertFalse(etat["a_jour"])
+        self.assertFalse(etat["meme_jour"])
+
+    def test_horloge_en_retard(self):
+        self.assertEqual(self.etat("2026-11-27 14:00:00")["age"], 0)
+
+    def test_sans_mesure(self):
+        etat = dashboard.etat_mesures([])
+        self.assertEqual((etat["mesures"], etat["age"], etat["a_jour"]), ([], None, False))
+
+    def test_horodatage_illisible(self):
+        etat = dashboard.etat_mesures([{"time": "abîmé", "temp": 1.0, "hum": 1.0}])
+        self.assertIsNone(etat["age"])
+        self.assertFalse(etat["a_jour"])
+
+
+@unittest.skipIf(flask is None, "Flask non installé")
 class TestApi(unittest.TestCase):
     def setUp(self):
         self.dossier = tempfile.TemporaryDirectory()
@@ -67,8 +104,11 @@ class TestApi(unittest.TestCase):
 
     def test_api_mesures(self):
         data = self.client.get("/api").get_json()
-        self.assertEqual(len(data), dashboard.NB_POINTS)
-        self.assertEqual(data[-1], {"time": "2026-11-12 10:39:00", "temp": 22.9, "hum": 59.0})
+        mesures = data["mesures"]
+        self.assertEqual(len(mesures), dashboard.NB_POINTS)
+        self.assertEqual(mesures[-1], {"time": "2026-11-12 10:39:00", "temp": 22.9, "hum": 59.0})
+        self.assertFalse(data["a_jour"])   # mesures de test anciennes
+        self.assertGreater(data["age"], 0)
 
     def test_get_config_sans_secret(self):
         data = self.client.get("/api/config").get_json()

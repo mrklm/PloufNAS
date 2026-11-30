@@ -50,6 +50,16 @@ body {
     font-weight: bold; font-size: 1.1em; white-space: nowrap;
 }
                 
+.ambiance .courbes { width: 100%; min-width: 0; }
+
+/* Mesures qui n'arrivent plus : valeurs grisées, liseré rouge, message */
+.ambiance.mesures-perimees { box-shadow: 0 0 0 2px #D93025, 0 2px 4px rgba(0,0,0,0.1); }
+.ambiance.mesures-perimees .values .value { background: #9E9E9E; }
+.ambiance .etat-mesures {
+    margin: 0 0 4px; text-align: center;
+    color: #D93025; font-weight: bold; font-size: 0.9em;
+}
+
 .ambiance .chart {
     position: relative;
     width: 100%;
@@ -81,7 +91,8 @@ body.mode-full .ambiance .values {
     gap: 5px;
 }
 body.mode-full .ambiance .values .value { padding: 6px 10px; font-size: 1em; width: 100%; text-align: center; }
-body.mode-full .ambiance .chart { grid-column: 3; height: 130px; }
+body.mode-full .ambiance .courbes { grid-column: 3; }
+body.mode-full .ambiance .chart { height: 130px; }
 
 /* ============================================= */
 /* BLOC DISQUES + CPU : grille fixe 2 colonnes   */
@@ -222,7 +233,7 @@ body.mode-full .system { margin-bottom: 0; }
     }
     body.mode-full .ambiance .nas-icon,
     body.mode-full .ambiance .values,
-    body.mode-full .ambiance .chart { grid-column: 1; }
+    body.mode-full .ambiance .courbes { grid-column: 1; }
     body.mode-full .bottom-row { grid-template-columns: 1fr; }
     .modal { min-width: auto; width: 95%; font-size: 0.85em; }
 }

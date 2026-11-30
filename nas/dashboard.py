@@ -14,6 +14,7 @@ import logging
 import os
 import threading
 import time
+from datetime import datetime
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
@@ -22,6 +23,8 @@ import systeme
 
 VERSION = "1.3.0"
 NB_POINTS = 30          # nombre de mesures renvoyées par /api (30 min à 1 mesure/min)
+# Au-delà, la page signale que les mesures ne sont plus à jour (1 ligne par minute dans le CSV)
+DELAI_MESURES_A_JOUR = 5 * 60   # secondes
 
 # Limitation des mots de passe faux, par adresse IP
 ESSAIS_MAX = 5          # échecs autorisés…
@@ -82,6 +85,26 @@ def dernieres_mesures(chemin, n=NB_POINTS):
         except ValueError:
             continue    # en-tête ou ligne abîmée
     return mesures[-n:]
+
+
+def etat_mesures(mesures, maintenant=None):
+    """Ajoute aux mesures l'âge de la dernière, calculé avec l'horloge du NAS.
+
+    Le CSV est horodaté à l'heure locale du NAS, sans fuseau : le comparer à l'horloge
+    du navigateur (téléphone mal réglé, accès depuis l'étranger) fausserait le résultat.
+    """
+    etat = {"mesures": mesures, "age": None, "a_jour": False, "meme_jour": False}
+    if not mesures:
+        return etat
+    try:
+        derniere = datetime.strptime(mesures[-1]["time"], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return etat
+    maintenant = maintenant or datetime.now()
+    age = max(0, int((maintenant - derniere).total_seconds()))   # horloge recalée : 0
+    etat.update(age=age, a_jour=age <= DELAI_MESURES_A_JOUR,
+                meme_jour=derniere.date() == maintenant.date())
+    return etat
 
 
 # ============================================================
@@ -218,8 +241,8 @@ def api():
         cfg = config.charger()
     except config.ConfigInvalide as e:
         log.error("Configuration invalide : %s", e)
-        return jsonify([])
-    return jsonify(dernieres_mesures(config.chemin_csv(cfg)))
+        return jsonify(etat_mesures([]))
+    return jsonify(etat_mesures(dernieres_mesures(config.chemin_csv(cfg))))
 
 
 @app.route("/api/systeme")

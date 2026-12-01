@@ -21,6 +21,12 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - README : guide « Accès depuis l'extérieur » — VPN Tailscale (recommandé) ou WireGuard,
   reverse proxy HTTPS avec Caddy (réglages du dashboard et de ntfy, vérifications)
 
+### Modifié
+- README restructuré : sommaire, schéma de fonctionnement, installation remise dans l'ordre
+  (clonage du dépôt ajouté, dépendances avant la configuration), rubrique « Utilisation »
+  (affichage du dashboard, liste des notifications), procédures de mise à jour regroupées
+  avec une procédure courante, dépannage classé par thème
+
 ### Corrigé
 - Arduino figé après un redémarrage du NAS (port ouvert, plus aucune mesure, il fallait
   débrancher la carte) :

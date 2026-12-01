@@ -1,7 +1,7 @@
 # 💧 PloufNAS
 
 > [!NOTE]
-> ✅ **Version 1.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, disque disparu), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
+> ✅ **Version 1.3.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, disque disparu), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
 >
 > PloufNAS surveille votre NAS ; il ne remplace pas une **sauvegarde** de vos données. La détection du GPU n’est pas encore disponible.
 
@@ -10,6 +10,20 @@ Un NAS, comme tout ordinateur, possède des capteurs de température mais pas de
 C'est pourquoi je vous propose un système complet et robuste de surveillance de la température et de l'humidité, connecté à un NAS OpenMediaVault (OMV). Ce projet combine un capteur SHT31 branché sur une carte Arduino, un stockage sécurisé sur RAID et un tableau de bord web personnalisé avec thèmes dynamiques et alertes push via serveur de notification ntfy (ici déployé avec Docker).
 
 ![License](https://img.shields.io/badge/License-GPLv3-blue)
+
+## Sommaire
+
+1. [Aperçu](#-aperçu-du-projet) · [Fonctionnalités](#-fonctionnalités) · [Comment ça marche](#-comment-ça-marche)
+2. [Matériel et câblage](#-matériel-et-câblage)
+3. [Installation](#-installation) — pas à pas, de l'Arduino aux services systemd
+4. [Utilisation](#-utilisation) — le dashboard et les notifications
+5. [Mettre à jour PloufNAS](#-mettre-à-jour-ploufnas)
+6. [Configuration](#-configuration) — seuils, alertes, options, réglages avancés
+7. [Sécurité](#-sécurité) — dashboard sans root, jeton ntfy, accès depuis l'extérieur
+8. [Dépannage](#-dépannage)
+9. [Fonctionnement détaillé](#-fonctionnement-détaillé) · [Développement](#-développement) · [Licence](#-licence)
+
+---
 
 ## 📸 Aperçu du projet
 
@@ -29,31 +43,52 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 
 ## ✨ Fonctionnalités
 
-- **Acquisition fiable** : Lecture du capteur SHT31 (Température + Humidité) via Arduino.
-- **Stockage robuste** : Enregistrement continu des données dans un fichier CSV sur le volume de stockage.
-- **Dashboard Web** : Interface légère en Flask + Chart.js (servi en local, fonctionne sans Internet), accessible sur tout le réseau local.
+**Mesures**
+- **Acquisition fiable** : lecture du capteur SHT31 (température + humidité) via Arduino.
+- **Stockage robuste** : enregistrement continu des données dans un fichier CSV sur le volume de stockage.
+- **Surveillance matérielle** : température et charge du CPU, température et état SMART de chaque disque. Les disques en veille ne sont jamais réveillés.
+
+**Alertes**
+- **Alertes push** : notifications en temps réel via **ntfy** (auto-hébergé) si les seuils de température ou d'humidité sont dépassés, ou si le CPU ou un disque pose problème.
+- **Alerte "pas de données"** : notification si aucune donnée n'est reçue depuis plus de 15 minutes (capteur débranché, service planté…).
+
+**Dashboard**
+- **Dashboard Web** : interface légère en Flask + Chart.js (servie en local, fonctionne sans Internet), accessible sur tout le réseau local.
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
-- **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") avec sélection aléatoire au chargement.
-- **Alertes push** : Notifications en temps réel via **ntfy** (auto-hébergé) si les seuils de température ou d'humidité sont dépassés.
-- **Alerte "pas de données"** : Notification si aucune donnée n'est reçue depuis plus de 15 minutes (détection d'un capteur débranché ou d'un service planté).
-- **Relance automatique de l'Arduino** : un Arduino qui ne répond plus est redémarré à distance par le NAS, et le croquis débloque lui-même le bus I2C (capteur et LCD) : plus besoin de débrancher la carte après un redémarrage du NAS.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
-- **Surveillance matérielle** : température et charge du CPU, température et état SMART de chaque disque, avec alertes ntfy (seuils réglables dans le dashboard). Les disques en veille ne sont jamais réveillés.
-- **Démarrage automatique** : Gestion via `systemd` pour une exécution en arrière-plan au démarrage du NAS.
+- **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") avec sélection aléatoire au chargement.
+
+**Fiabilité**
+- **Relance automatique de l'Arduino** : un Arduino qui ne répond plus est redémarré à distance par le NAS, et le croquis débloque lui-même le bus I2C (capteur et LCD) : plus besoin de débrancher la carte après un redémarrage du NAS.
+- **Démarrage automatique** : gestion via `systemd` pour une exécution en arrière-plan au démarrage du NAS.
 
 ---
 
-## 🛠️ Matériel requis
+## 🧭 Comment ça marche
+
+```
+SHT31 + LCD ──I2C── Arduino ──USB── NAS
+                                     ├─ monitor_climat.py (root)   lit le port série, écrit climat.csv
+                                     │                              et systeme.json (CPU, disques),
+                                     │                              envoie les alertes à ntfy
+                                     ├─ ntfy (Docker)              relaie les alertes vers le téléphone
+                                     └─ dashboard.py (ploufnas)    affiche climat.csv et systeme.json
+                                                                    dans le navigateur
+```
+
+- L'Arduino envoie une ligne `DATA,<temp>,<hum>` toutes les 2 secondes ; le collecteur `monitor_climat.py` en écrit une par minute dans le CSV.
+- Le dashboard ne parle jamais au matériel : il lit seulement les fichiers écrits par le collecteur.
+- Tous les fichiers sont dans un dossier partagé `monitoring`, sur le volume de stockage du NAS.
+
+---
+
+## 🧰 Matériel et câblage
 
 - 1x Arduino (Uno, Nano ou compatible)
 - 1x Capteur de température et d'humidité **SHT31** (interface I2C)
 - 1x Écran LCD I2C 16x2 (optionnel, pour affichage local sur l'Arduino)
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
-
----
-
-## 🔌 Câblage
 
 | Composant | Broche | Connexion Arduino |
 | :--- | :---: | :--- |
@@ -72,52 +107,78 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 
 ## 💻 Installation
 
-### Étape 1 : Configuration Arduino
+Comptez une heure environ. L'étape 1 se fait sur votre ordinateur, toutes les autres **en SSH sur le NAS**. Testez chaque étape avant de passer à la suivante.
 
-1. Installez les bibliothèques suivantes via le gestionnaire de bibliothèques de l'IDE Arduino :
+### 1. Arduino
+
+Sur votre ordinateur, avec l'IDE Arduino :
+
+1. Installez les bibliothèques suivantes via le gestionnaire de bibliothèques :
    - `LiquidCrystal I2C` (par Frank de Brabander)
    - `SHT31` (par Rob Tillaart)
 2. Téléversez le code situé dans `arduino/sht31_nas_monitor/sht31_nas_monitor.ino` (cœur **Arduino AVR Boards 1.8.3** ou plus récent, à vérifier dans le gestionnaire de cartes).
 3. Ouvrez le moniteur série à **9600 bauds** pour vérifier que les données `DATA,Temp,Hum` s'affichent.
 
-### Étape 2 : Préparation du NAS (OpenMediaVault)
+Branchez ensuite l'Arduino sur un port USB du NAS (n'importe lequel).
 
-1. Créez un dossier partagé nommé `monitoring` sur votre volume de stockage principal via l'interface OMV.
-2. Notez le chemin réel de ce dossier. Vous pouvez le trouver via l'interface OMV ou en tapant `lsblk -f` dans le terminal.
+### 2. Dossier partagé et dépôt
 
-### Étape 3 : Règle Udev (Port Série Fixe)
-
-Pour éviter que le nom du port Arduino (`/dev/ttyUSB0`) ne change au redémarrage :
-
-1. Copiez le fichier `nas/99-arduino-nas.rules` dans `/etc/udev/rules.d/` sur le NAS.
-2. Rechargez les règles et redémarrez le service udev :
+1. Dans l'interface OMV, créez un dossier partagé nommé `monitoring` sur votre volume de stockage principal.
+2. En SSH sur le NAS, trouvez l'UUID de ce volume :
 
    ```bash
-   sudo udevadm control --reload-rules
-   sudo udevadm trigger
+   lsblk -f
    ```
 
-3. Vérifiez que le symlink a bien été créé :
+   Repérez la ligne correspondant à votre disque/RAID, et copiez la valeur dans la colonne `UUID`. Placez-la dans deux variables : les commandes suivantes les utilisent pour éviter les erreurs de copie.
 
    ```bash
-   ls -l /dev/arduino_nas
+   UUID=collez-ici-votre-uuid
+   MON=/srv/dev-disk-by-uuid-$UUID/monitoring
+   ls -d "${MON:?}"   # doit afficher le dossier, sinon l'UUID est faux
    ```
 
-   → Doit afficher un lien vers `/dev/ttyUSB0` (ou `ttyACM0`).
+   > 💡 Les variables sont perdues si vous fermez la session SSH : redéfinissez-les avant de reprendre.
 
-> 💡 Si le symlink n'apparaît pas, débranchez/rebranchez l'Arduino et relancez `sudo udevadm trigger`.
+3. Récupérez PloufNAS dans votre dossier personnel :
+
+   ```bash
+   sudo apt update && sudo apt install -y git
+   git clone https://github.com/mrklm/PloufNAS.git ~/PloufNAS
+   ```
+
+### 3. Dépendances
+
+```bash
+sudo apt install -y python3 python3-serial python3-flask python3-requests python3-waitress smartmontools curl
+```
+
+> 💡 N'utilisez pas `sudo pip3 install` : depuis OMV 7 (Debian 12), pip refuse d'installer des paquets dans le Python système (erreur `externally-managed-environment`). Les paquets `python3-*` de Debian font la même chose proprement et sont mis à jour avec le système.
+
+> 💡 Les services utilisent `/usr/bin/python3` (Python système, pas de venv). La surveillance tourne en `root`, car elle lit le port série et l'état SMART des disques. Le dashboard, seul service accessible par le réseau, tourne sous un compte dédié sans droits (étape 8).
+
+### 4. Port série fixe (règle udev)
+
+Pour que l'Arduino soit toujours joignable à la même adresse (`/dev/arduino_nas`), même si son nom (`/dev/ttyUSB0`…) change au redémarrage :
+
+```bash
+sudo cp ~/PloufNAS/nas/99-arduino-nas.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+ls -l /dev/arduino_nas
+```
+
+→ La dernière commande doit afficher un lien vers `ttyUSB0` (ou `ttyACM0`).
+
+> 💡 Si le lien n'apparaît pas, débranchez/rebranchez l'Arduino et relancez `sudo udevadm trigger`.
 
 > ⚠️ Les règles CH340 et FTDI reconnaissent n'importe quel appareil équipé de ces puces (un onduleur USB, par exemple). Si un autre appareil USB-série est branché sur le NAS, restreignez la règle au numéro de série de votre carte : la marche à suivre est décrite en tête du fichier `nas/99-arduino-nas.rules`.
 
----
-
-### Étape 4 : Installation de ntfy (alertes push)
+### 5. ntfy (alertes push)
 
 Le projet utilise **ntfy** pour l'envoi des notifications. Nous allons l'auto-héberger sur le NAS via Docker.
 
-#### 4.1 — Installation de Docker sur OMV
-
-Dans l'interface web OMV :
+**5.1 — Docker sur OMV.** Dans l'interface web OMV :
 
 1. **Système → omv-extras** : cochez le dépôt **Docker repo**, enregistrez.
 2. **Système → Plugins** : installez `openmediavault-compose`.
@@ -129,9 +190,7 @@ Dans l'interface web OMV :
 
 > 💡 Il faut **trois dossiers partagés distincts** pour que le plugin Compose fonctionne correctement.
 
-#### 4.2 — Création du conteneur ntfy
-
-Allez dans **Services → Compose → Fichiers → Ajouter** :
+**5.2 — Conteneur ntfy.** Allez dans **Services → Compose → Fichiers → Ajouter** :
 
 - **Nom** : `ntfy`
 - **Contenu** :
@@ -154,7 +213,7 @@ services:
 
 Enregistrez, puis allez dans **Services → Compose → Services** et démarrez `ntfy`.
 
-#### 4.3 — Configuration du téléphone
+**5.3 — Téléphone.**
 
 1. Installez l'application **ntfy** :
    - [Android (Play Store)](https://play.google.com/store/apps/details?id=io.heckel.ntfy)
@@ -177,9 +236,7 @@ Enregistrez, puis allez dans **Services → Compose → Services** et démarrez 
 >
 > Pour aller plus loin (serveur ntfy accessible depuis Internet), protégez ntfy par un **jeton** : voir [Protéger ntfy par un jeton](#protéger-ntfy-par-un-jeton-facultatif).
 
-#### 4.4 — Test de la chaîne
-
-Depuis le NAS en SSH :
+**5.4 — Test de la chaîne.** Depuis le NAS :
 
 ```bash
 curl -d "Test alerte climat" http://localhost:8080/VOTRE-TOPIC
@@ -187,47 +244,24 @@ curl -d "Test alerte climat" http://localhost:8080/VOTRE-TOPIC
 
 → La notification doit apparaître sur le téléphone en quelques secondes.
 
----
+### 6. Scripts et configuration
 
-### Étape 5 : Déploiement des scripts sur le volume de stockage
-
-**1. Trouvez l'UUID de votre volume :**
+**Copiez les scripts et l'interface web** dans le dossier `monitoring` :
 
 ```bash
-lsblk -f
-```
-
-Repérez la ligne correspondant à votre disque/RAID, et copiez la valeur dans la colonne `UUID`.
-Placez-la dans une variable : les commandes suivantes l'utilisent pour éviter les erreurs de copie.
-
-```bash
-UUID=collez-ici-votre-uuid
-ls -d /srv/dev-disk-by-uuid-$UUID   # doit afficher le dossier, sinon l'UUID est faux
-```
-
-> 💡 La variable est perdue si vous fermez la session SSH : redéfinissez-la avant de reprendre aux étapes 5 ou 8.
-
-**2. Copiez les scripts et l'interface web au bon endroit :**
-
-```bash
-MON=/srv/dev-disk-by-uuid-$UUID/monitoring
-sudo mkdir -p $MON
-
 # Scripts + dossier static/ (page web, styles, icônes, Chart.js)
 sudo cp -r ~/PloufNAS/nas/monitor_climat.py \
            ~/PloufNAS/nas/config.py \
            ~/PloufNAS/nas/systeme.py \
            ~/PloufNAS/nas/dashboard.py \
            ~/PloufNAS/nas/static \
-           $MON/
+           "${MON:?}/"
 
 # Vérifier
-ls -la $MON $MON/static
+ls -la "${MON:?}" "${MON:?}/static"
 ```
 
-**3. Créez et personnalisez la configuration :**
-
-Les réglages sont répartis en trois fichiers, pour que le dashboard n'ait accès qu'au strict nécessaire (voir [Dashboard sans root](#dashboard-sans-root)) :
+**Créez la configuration.** Les réglages sont répartis en trois fichiers, pour que le dashboard n'ait accès qu'au strict nécessaire (voir [Dashboard sans root](#dashboard-sans-root)) :
 
 | Fichier | Contenu | Accès du dashboard |
 |---|---|---|
@@ -238,7 +272,7 @@ Les réglages sont répartis en trois fichiers, pour que le dashboard n'ait acc�
 Les chemins sont relatifs au dossier `monitoring` : vous n'avez pas à y recopier l'UUID.
 
 ```bash
-cd $MON
+cd "${MON:?}"
 sudo python3 config.py --init         # crée les trois fichiers avec les valeurs par défaut
 sudo nano ntfy.json                   # remplacez VOTRE-TOPIC dans "ntfy_url"
 sudo python3 config.py --mot-de-passe # mot de passe pour enregistrer les réglages depuis le dashboard
@@ -256,29 +290,12 @@ Contenu de `ntfy.json` :
 
 > 🔒 Le mot de passe lui-même n'est jamais enregistré, seulement son empreinte. Les trois fichiers sont exclus du dépôt Git.
 
----
-
-### Étape 6 : Installation des dépendances Python
-
-En SSH sur le NAS :
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-serial python3-flask python3-requests python3-waitress smartmontools curl
-```
-
-> 💡 N'utilisez pas `sudo pip3 install` : sur OMV 7 (Debian 12), pip refuse d'installer des paquets dans le Python système (erreur `externally-managed-environment`). Les paquets `python3-*` de Debian font la même chose proprement et sont mis à jour avec le système.
-
-> 💡 Les services utilisent `/usr/bin/python3` (Python système, pas de venv). La surveillance tourne en `root`, car elle lit le port série et l'état SMART des disques. Le dashboard, seul service accessible par le réseau, tourne sous un compte dédié sans droits (étape 8).
-
----
-
-### Étape 7 : Test manuel avant systemd
+### 7. Test manuel
 
 **Testez toujours à la main avant d'activer les services** — sinon vous déboguez à l'aveugle.
 
 ```bash
-cd /srv/dev-disk-by-uuid-$UUID/monitoring/
+cd "${MON:?}"
 
 # Terminal 1 : collecteur (lecture série → CSV + alertes ntfy)
 sudo python3 monitor_climat.py
@@ -290,13 +307,11 @@ sudo python3 dashboard.py
 → Vous devez recevoir une notification `[OK] Monitoring climatique demarre` sur le téléphone.
 → Puis depuis un navigateur du réseau : `http://IP-DU-NAS:5000`
 
-Si tout fonctionne → passez à systemd. Sinon → inspectez les erreurs affichées.
+Si tout fonctionne, arrêtez les deux scripts (Ctrl+C) et passez à l'étape 8. Sinon, inspectez les erreurs affichées.
 
----
+### 8. Droits et services systemd
 
-### Étape 8 : Installation des services systemd
-
-**1. Créez le compte du dashboard** et réglez les droits des fichiers de configuration (variables `UUID` et `MON` de l'étape 5) :
+**8.1 — Compte du dashboard et droits des fichiers :**
 
 ```bash
 # OMV : un dossier partagé reçoit des ACL qui le rendent modifiable par les utilisateurs
@@ -323,7 +338,7 @@ ls -la "${MON:?}"
 
 > 💡 Pour annuler le retrait des ACL : `sudo setfacl --restore=/root/monitoring-acl.sauvegarde`. Pour donner accès aux données depuis le réseau, partagez-les en **lecture seule** (privilèges du dossier partagé dans OMV), jamais en écriture.
 
-**2. Installez les services.** Les fichiers sont fournis dans `nas/`. Il faut les copier dans `/etc/systemd/system/` puis y remplacer `VOTRE_UUID` :
+**8.2 — Services.** Les fichiers sont fournis dans `nas/`. Il faut les copier dans `/etc/systemd/system/` puis y remplacer `VOTRE_UUID` :
 
 ```bash
 sudo cp ~/PloufNAS/nas/monitor-climat.service /etc/systemd/system/
@@ -334,10 +349,8 @@ sudo sed -i "s/VOTRE_UUID/$UUID/g" /etc/systemd/system/monitor-climat.service \
 # Vérifier qu'il ne reste aucun VOTRE_UUID (la commande ne doit rien afficher)
 grep VOTRE_UUID /etc/systemd/system/*-climat.service
 
-# Recharger systemd
+# Recharger systemd, puis activer + démarrer
 sudo systemctl daemon-reload
-
-# Activer + démarrer
 sudo systemctl enable --now monitor-climat.service
 sudo systemctl enable --now dashboard-climat.service
 
@@ -350,38 +363,14 @@ journalctl -u monitor-climat.service -f
 journalctl -u dashboard-climat.service -f
 ```
 
----
-
-### Étape 9 : Accès au dashboard
-
-Depuis un navigateur sur le réseau local :
-
-```
-http://IP-DU-NAS:5000
-```
-
-Pour trouver l'IP du NAS :
-
-```bash
-hostname -I
-```
-
-Le bouton **?**, à droite de **⚙️ Paramètres**, ouvre une aide résumée du dashboard (affichage, alertes, paramètres, dépannage).
-
-Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes et les couleurs sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
-
-**Optionnel** — accès depuis l'extérieur : voir [Accès depuis l'extérieur](#accès-depuis-lextérieur) (VPN recommandé, ou reverse proxy HTTPS). ⚠️ **N'exposez jamais le dashboard directement sur Internet**.
-
----
-
-### Étape 10 : Vérification du bon fonctionnement
+### 9. Vérification
 
 Checklist après installation :
 
 - [ ] Le fichier CSV se remplit bien (1 ligne/minute)
-- [ ] Le dashboard affiche les données
+- [ ] Le dashboard affiche les données (`http://IP-DU-NAS:5000`)
 - [ ] Les valeurs changent si on souffle sur le capteur
-- [ ] Après `sudo reboot`, les deux services redémarrent seuls
+- [ ] Après `sudo reboot`, les deux services redémarrent seuls et les mesures reviennent sans débrancher l'Arduino
 - [ ] La notification de démarrage `[OK]` arrive sur le téléphone
 - [ ] L'alerte humidité > 80 % se déclenche (souffler sur le capteur)
 - [ ] L'alerte température > 30 °C se déclenche (si testable)
@@ -389,7 +378,95 @@ Checklist après installation :
 
 ---
 
-### Mise à jour depuis une version précédente (≤ 0.4.0)
+## 📊 Utilisation
+
+### Le dashboard
+
+Depuis un navigateur sur le réseau local :
+
+```
+http://IP-DU-NAS:5000
+```
+
+Pour trouver l'IP du NAS : `hostname -I`.
+
+Le bouton **?**, à droite de **⚙️ Paramètres**, ouvre une aide résumée du dashboard (affichage, alertes, paramètres, dépannage).
+
+Ce que signifie l'affichage :
+
+| Affichage | Signification |
+|---|---|
+| Valeur sur fond rouge | au-dessus du seuil d'alerte |
+| Liseré rouge, valeurs et courbes grisées, « Aucune mesure reçue depuis… » | plus aucune mesure depuis 5 minutes : la date n'est indiquée que si la dernière mesure n'est pas du jour même. Tout redevient normal dès la mesure suivante |
+| Disque 💤 | en veille : PloufNAS ne le réveille pas et montre sa dernière valeur connue |
+| Disque ⚠️ absent | le disque n'est plus vu par le système |
+
+Le survol des courbes affiche la date et l'heure de chaque mesure.
+
+Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes et les couleurs sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
+
+**Optionnel** — accès depuis l'extérieur : voir [Accès depuis l'extérieur](#accès-depuis-lextérieur) (VPN recommandé, ou reverse proxy HTTPS). ⚠️ **N'exposez jamais le dashboard directement sur Internet**.
+
+### Les notifications
+
+| Notification | Quand |
+|---|---|
+| `[OK] Monitoring climatique demarre` | au démarrage du collecteur (retentée tant que ntfy n'est pas joignable) |
+| `[ALERTE] Temperature NAS` / `[ALERTE] Humidite NAS` | une mesure dépasse le seuil |
+| `[URGENT] Plus de donnees du capteur` | aucune mesure valide depuis 15 minutes |
+| `[URGENT] Ecriture CSV impossible` | le fichier CSV ne peut plus être écrit (volume non monté…) |
+| CPU, disques, SMART, disque disparu | voir [Alertes système](#alertes-système) |
+| `[URGENT] Erreur du script monitoring` | le collecteur s'arrête sur une erreur inattendue (systemd le relance) |
+
+Chaque alerte est suivie d'une notification de retour à la normale quand le problème disparaît.
+
+---
+
+## 🔄 Mettre à jour PloufNAS
+
+### Procédure courante
+
+En SSH sur le NAS (`UUID` et `MON` : voir l'[étape 2](#2-dossier-partagé-et-dépôt)) :
+
+```bash
+UUID=collez-ici-votre-uuid
+MON=/srv/dev-disk-by-uuid-$UUID/monitoring
+
+# 1. Récupérer la nouvelle version
+cd ~/PloufNAS && git pull --ff-only
+
+# 2. Copier les scripts et la page web (les droits des fichiers existants sont conservés)
+sudo cp nas/monitor_climat.py nas/config.py nas/systeme.py nas/dashboard.py "${MON:?}/"
+sudo cp -r nas/static/. "${MON:?}/static/"
+
+# 3. Redémarrer les services et vérifier
+sudo systemctl restart monitor-climat dashboard-climat
+systemctl is-active monitor-climat dashboard-climat
+journalctl -u monitor-climat -n 5 --no-pager
+```
+
+Rechargez ensuite le dashboard avec **Ctrl+F5**, sinon le navigateur garde l'ancienne page en cache.
+
+> 💡 Consultez le [CHANGELOG](CHANGELOG.md) avant de mettre à jour : il signale les versions qui demandent une étape de plus, comme un nouveau croquis à téléverser sur l'Arduino (depuis votre ordinateur, comme à l'[étape 1](#1-arduino)) ou une procédure particulière (ci-dessous).
+
+### Passer à la 1.3.0 depuis une version 0.5.0 ou plus récente
+
+La 1.3.0 fait tourner le dashboard sans root (voir [Dashboard sans root](#dashboard-sans-root)) et répartit la configuration en trois fichiers.
+
+```bash
+UUID=collez-ici-votre-uuid
+MON=/srv/dev-disk-by-uuid-$UUID/monitoring
+cd ~/PloufNAS && git pull
+sudo cp nas/config.py nas/monitor_climat.py nas/dashboard.py "${MON:?}/" && sudo cp -r nas/static/. "${MON:?}/static/"
+
+# Répartition automatique de config.json en trois fichiers (vos réglages sont conservés)
+sudo systemctl restart monitor-climat
+ls "${MON:?}/ntfy.json" "${MON:?}/reglages/reglages.json"
+```
+
+Puis suivez l'[étape 8](#8-droits-et-services-systemd) : ACL d'OMV, création du compte et droits (8.1), copie du nouveau `dashboard-climat.service` avec remplacement de l'UUID (8.2), et enfin `sudo systemctl daemon-reload && sudo systemctl restart dashboard-climat`.
+
+### Mise à jour depuis une version 0.4.0 ou plus ancienne
 
 Jusqu'à la version 0.4.0, le dashboard était généré par `setup_dashboard.py` et les réglages étaient écrits dans `monitor_climat.py`. Depuis la 0.5.0, ils sont dans des fichiers de configuration. En SSH sur le NAS :
 
@@ -434,7 +511,7 @@ sudo cp ~/PloufNAS/nas/99-arduino-nas.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ls -l /dev/arduino_nas
 
-# 8. Compte du dashboard et droits des fichiers (voir étape 8.1 de l'installation)
+# 8. Compte du dashboard et droits des fichiers (voir l'étape 8.1 de l'installation)
 # OMV : un dossier partagé reçoit des ACL qui le rendent modifiable par les utilisateurs
 # du NAS (le « + » dans ls -l). Ils pourraient alors modifier les scripts exécutés en root.
 # Sauvegarde des ACL, puis seul root peut écrire (la lecture reste possible pour tous).
@@ -462,11 +539,13 @@ journalctl -u monitor-climat -n 20 --no-pager
 
 Une fois que tout fonctionne, vous pouvez supprimer `$MON/alertes.json` et, après quelques jours, la sauvegarde `$MON.sauvegarde-*`.
 
-> 💡 Le nouveau sketch Arduino (`arduino/sht31_nas_monitor/sht31_nas_monitor.ino`) signale les erreurs de lecture du capteur. Il est conseillé de le téléverser, mais la surveillance fonctionne aussi avec l'ancien.
+> 💡 Téléversez aussi le croquis Arduino actuel (`arduino/sht31_nas_monitor/sht31_nas_monitor.ino`) : il signale les erreurs de lecture du capteur et débloque lui-même le bus I2C. La surveillance fonctionne aussi avec l'ancien.
 
 ---
 
-## 🔔 Personnalisation des alertes
+## 📝 Configuration
+
+### Seuils et fichiers
 
 Les seuils se règlent dans le panneau **⚙️ Paramètres** du dashboard (section « Alertes climat », mot de passe requis) ou dans `reglages/reglages.json`. Ils sont pris en compte **sans redémarrer** le service : `monitor_climat.py` relit les fichiers de configuration dès qu'ils changent. Une configuration invalide est ignorée (l'ancienne reste active) et signalée dans `journalctl`.
 
@@ -483,7 +562,9 @@ Paramètres (`seuils.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`
 | `port_serie` | Port série de l'Arduino | `/dev/arduino_nas` |
 | `fichier_csv` | Historique (relatif au dossier `monitoring`, ou chemin absolu) | `climat.csv` |
 
-**Alertes système** (panneau ⚙️ Paramètres → « Alertes système », ou `alertes_systeme` dans `reglages/reglages.json`) :
+### Alertes système
+
+Panneau ⚙️ Paramètres → « Alertes système », ou `alertes_systeme` dans `reglages/reglages.json` :
 
 | Alerte | Déclenchement | Retour à la normale |
 |---|---|---|
@@ -492,11 +573,26 @@ Paramètres (`seuils.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`
 | État SMART dégradé | auto-diagnostic SMART en échec, ou secteurs réalloués / en attente / irrécupérables | plus aucune anomalie |
 | Disque disparu ou muet | un disque connu n'est plus listé par le système, ou ne répond plus à SMART deux relevés de suite (~10 min) | le disque répond de nouveau |
 
-Le CPU est relevé chaque minute, les disques toutes les 5 minutes avec `smartctl -n standby` : **un disque en veille n'est jamais réveillé**, il garde sa dernière valeur connue et n'est pas pris en compte pour les alertes tant qu'il dort. Les disques sont identifiés par leur n° de série (le nom `/dev/sdX` peut changer au redémarrage, sans fausse alerte).
+Le fonctionnement des relevés (veille des disques, disque retiré volontairement) est détaillé dans [Surveillance des disques](#surveillance-des-disques).
 
-**Disque disparu** : le service se souvient des disques du dernier relevé (`systeme.json`). Un disque qui ne revient pas après un redémarrage du NAS est donc signalé dès le démarrage. Si vous retirez un disque **volontairement**, l'alerte part une fois ; le disque est oublié au redémarrage suivant du service (`sudo systemctl restart monitor-climat`). Le relevé est écrit dans `systeme.json`, que le dashboard lit sans interroger les disques.
+### Options du dashboard
 
-Réglages avancés, en haut de `monitor_climat.py` (redémarrage du service nécessaire) :
+Section `dashboard` de `config.json`. Elles se règlent uniquement dans le fichier (jamais depuis le navigateur), puis `sudo systemctl restart dashboard-climat`.
+
+| Option | Rôle | Par défaut |
+|---|---|---|
+| `adresse` | Adresse d'écoute. `127.0.0.1` : accessible seulement depuis le NAS (derrière un reverse proxy installé sur le NAS) | `0.0.0.0` (tout le réseau) |
+| `port` | Port d'écoute | `5000` |
+| `consultation_protegee` | `true` : le mot de passe est demandé dès l'ouverture du dashboard (fenêtre du navigateur, nom d'utilisateur libre) | `false` |
+| `derriere_proxy` | `true` : le dashboard est derrière un reverse proxy, dont il prend en compte les en-têtes `X-Forwarded-*` (adresse réelle du visiteur, pour le blocage des mots de passe faux) | `false` |
+
+> ⚠️ Le mot de passe circule en clair en HTTP. Si le dashboard est accessible hors de votre réseau, il doit l'être **uniquement en HTTPS** (reverse proxy) ou **via un VPN**, avec `consultation_protegee` à `true`. Ne mettez `derriere_proxy` à `true` que si un proxy est réellement devant le dashboard : sinon un visiteur pourrait se faire passer pour une autre adresse et contourner le blocage.
+
+Le dashboard utilise le serveur de production **waitress** s'il est installé (`sudo apt install python3-waitress`), sinon le serveur intégré de Flask, réservé à un usage en réseau local.
+
+### Réglages avancés
+
+En haut de `monitor_climat.py` (redémarrage du service nécessaire) :
 
 | Paramètre | Description | Valeur par défaut |
 |---|---|---|
@@ -508,62 +604,7 @@ Réglages avancés, en haut de `monitor_climat.py` (redémarrage du service néc
 | `DELAI_RELANCE_ARDUINO_MAX` | Écart maximal entre deux redémarrages : le délai double à chaque essai sans effet | `30 * 60` (30 min) |
 | `INTERVALLE_SYSTEME` | Fréquence du relevé matériel (les disques : `INTERVALLE_DISQUES` de `systeme.py`, 5 min) | `60` (secondes) |
 
-**Logique anti-spam** : le script n'envoie une notification **qu'aux transitions** :
-- Normal → Alerte : 1 notification
-- Alerte → Normal : 1 notification (retour à la normale)
-- Alerte → Alerte : aucune notification (pas de spam)
-- Le retour à la normale n'a lieu que sous `seuil - hystérésis` (ex. 78 % pour un seuil à 80 %), pour éviter les rafales quand la valeur oscille autour du seuil.
-- Si l'envoi d'une notification échoue (ntfy indisponible), l'état n'est pas modifié : la notification est retentée au cycle suivant.
-
-**Robustesse** :
-- L'alerte « pas de données » est active dès le démarrage : un capteur muet dès le départ est aussi signalé.
-- Un Arduino débranché ne fait plus planter le service : le port est rouvert automatiquement, et l'absence de données déclenche l'alerte au bout de `DELAI_SANS_DONNEES`.
-- Les préférences d'affichage (mode, composants, thème conservé) sont propres à chaque navigateur ; les seuils, alertes et couleurs sont enregistrés sur le NAS.
-- Arduino figé (port ouvert, mais plus aucune ligne) : le collecteur le redémarre par le signal DTR, comme le bouton reset, au bout de `DELAI_RELANCE_ARDUINO`, puis avec un écart doublé à chaque essai. Chaque essai est noté dans `journalctl` (« L'Arduino ne répond plus »).
-- Bus I2C bloqué (le capteur ou le LCD peut rester coincé au milieu d'un échange, par exemple après une micro-coupure de l'USB) : le croquis limite chaque échange à 25 ms au lieu d'attendre indéfiniment, et libère le bus au démarrage et après une perte du capteur.
-- Le dashboard signale les mesures périmées au bout de 5 minutes (`DELAI_MESURES_A_JOUR` dans `dashboard.py`). L'âge de la dernière mesure est calculé par le NAS, avec l'horloge qui a horodaté le CSV.
-- Les lignes série tronquées ou les valeurs hors plage sont ignorées.
-- L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
-- Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
-
-**Tests** (depuis la racine du dépôt, sans matériel) :
-
-```bash
-python3 -m unittest discover -s tests
-```
-
-Les tests du dashboard sont ignorés si Flask n'est pas installé sur la machine.
-
----
-
-## 🔧 Dépannage
-
-| Symptôme | Piste à explorer |
-|---|---|
-| Port série absent | Vérifiez `/dev/ttyUSB*` / `/dev/ttyACM*`, `lsusb`, `dmesg \| tail` |
-| Plus aucune mesure alors que le port est ouvert (souvent après un redémarrage du NAS) | Le collecteur redémarre l'Arduino tout seul (« L'Arduino ne répond plus » dans `journalctl -u monitor-climat`). Si rien ne revient : débranchez et rebranchez le câble USB de l'Arduino |
-| Données illisibles | Baudrate 9600 ? Droits série (`dialout`) ? |
-| CSV vide | `journalctl -u monitor-climat -n 50` |
-| `dashboard.py` introuvable | Recopiez `nas/dashboard.py` et le dossier `nas/static/` dans `monitoring` (étape 5) |
-| « Mot de passe incorrect » / « Aucun mot de passe n'est défini » | Sur le NAS : `cd $MON && sudo python3 config.py --mot-de-passe` |
-| `Configuration invalide` dans les logs | `sudo python3 config.py --verifier` indique la valeur en cause |
-| Dashboard inaccessible | Bonne IP ? Pare-feu OMV ? Port 5000 ouvert ? |
-| Thème ne change pas | Videz le cache navigateur (Ctrl+F5) |
-| Service ne démarre pas | `journalctl -u <monitor-climat\|dashboard-climat> -xe` |
-| Erreur "UUID not found" | Vérifiez que `VOTRE_UUID` a bien été remplacé |
-| Service bloqué au démarrage (`Dependency failed`) | Le volume n'est pas monté ou l'UUID est faux : `grep RequiresMountsFor /etc/systemd/system/*-climat.service` puis `ls /srv/` |
-| Erreur `externally-managed-environment` | N'utilisez pas `pip3` : installez les paquets `python3-*` avec `apt` (étape 6) |
-| Mode complet : « Relevé matériel indisponible » | Le relevé est fait par `monitor-climat` : vérifiez qu'il tourne (`systemctl is-active monitor-climat`). Le premier relevé arrive 30 s après son démarrage |
-| Disque affiché `-- °C` ou « Lecture impossible » | Testez `sudo smartctl -j -H -A /dev/sdX` ; installez `smartmontools` si la commande est absente |
-| Disque affiché ⚠️ absent | Il n'est plus vu par le système : vérifiez câble, alimentation et `cat /proc/mdstat`. Retiré volontairement : `sudo systemctl restart monitor-climat` pour l'oublier |
-| Disque affiché 💤 | Il est en veille : PloufNAS ne le réveille pas et montre sa dernière valeur connue |
-| Images ou graphique absents du dashboard | Le dossier `monitoring/static/` est incomplet : recopiez `nas/static` (étape 5) |
-| **Erreur `latin-1 codec can't encode`** | Un emoji est présent dans un **titre** de notification. Les titres ne doivent contenir que de l'ASCII — les emojis sont OK dans le **corps** du message. |
-| Notification ntfy non reçue | Vérifiez que le conteneur tourne : `docker ps \| grep ntfy` |
-| Dashboard : « Configuration du NAS illisible ou invalide » | Droits des fichiers à revoir (étape 8.1), ou fichier abîmé : `sudo python3 config.py --verifier` et `journalctl -u dashboard-climat -n 20` |
-| ntfy inaccessible | Testez `curl http://localhost:8080/v1/health` sur le NAS |
-| `ntfy a refusé la notification (HTTP 401)` ou `(HTTP 403)` | Le serveur ntfy exige un jeton, ou refuse celui de `ntfy.json` : voir [Protéger ntfy par un jeton](#protéger-ntfy-par-un-jeton-facultatif) |
-| Alerte humidité non déclenchée | Le script lit le buffer série en entier (corrigé). Si le problème persiste, vérifiez le code Arduino. |
+En haut de `dashboard.py` (redémarrage de `dashboard-climat` nécessaire) : `DELAI_MESURES_A_JOUR`, délai sans nouvelle mesure avant que le dashboard la signale comme périmée (`5 * 60`, 5 min).
 
 ---
 
@@ -587,35 +628,7 @@ Le dashboard est le seul service accessible par le réseau : s'il présentait un
 - il ne peut **pas lire** `ntfy.json` : impossible pour un attaquant d'envoyer de fausses notifications sur votre téléphone ;
 - il n'**écrit** que dans `reglages/`, et la surveillance n'y lit que les seuils, alertes et couleurs, toujours validés : un fichier falsifié ne peut rien faire d'autre que changer un seuil.
 
-**Passer à la 1.3.0 depuis une version 0.5.0 ou plus récente** (en SSH sur le NAS) :
-
-```bash
-UUID=collez-ici-votre-uuid
-MON=/srv/dev-disk-by-uuid-$UUID/monitoring
-cd ~/PloufNAS && git pull
-sudo cp nas/config.py nas/monitor_climat.py nas/dashboard.py "${MON:?}/" && sudo cp -r nas/static/. "${MON:?}/static/"
-
-# Répartition automatique de config.json en trois fichiers (vos réglages sont conservés)
-sudo systemctl restart monitor-climat
-ls "${MON:?}/ntfy.json" "${MON:?}/reglages/reglages.json"
-```
-
-Puis suivez l'[étape 8](#étape-8--installation-des-services-systemd) : ACL d'OMV, création du compte et droits (8.1), copie du nouveau `dashboard-climat.service` avec remplacement de l'UUID (8.2), et enfin `sudo systemctl daemon-reload && sudo systemctl restart dashboard-climat`.
-
-### Options du dashboard (section `dashboard` de `config.json`)
-
-Elles se règlent uniquement dans le fichier (jamais depuis le navigateur), puis `sudo systemctl restart dashboard-climat`.
-
-| Option | Rôle | Par défaut |
-|---|---|---|
-| `adresse` | Adresse d'écoute. `127.0.0.1` : accessible seulement depuis le NAS (derrière un reverse proxy installé sur le NAS) | `0.0.0.0` (tout le réseau) |
-| `port` | Port d'écoute | `5000` |
-| `consultation_protegee` | `true` : le mot de passe est demandé dès l'ouverture du dashboard (fenêtre du navigateur, nom d'utilisateur libre) | `false` |
-| `derriere_proxy` | `true` : le dashboard est derrière un reverse proxy, dont il prend en compte les en-têtes `X-Forwarded-*` (adresse réelle du visiteur, pour le blocage des mots de passe faux) | `false` |
-
-> ⚠️ Le mot de passe circule en clair en HTTP. Si le dashboard est accessible hors de votre réseau, il doit l'être **uniquement en HTTPS** (reverse proxy) ou **via un VPN**, avec `consultation_protegee` à `true`. Ne mettez `derriere_proxy` à `true` que si un proxy est réellement devant le dashboard : sinon un visiteur pourrait se faire passer pour une autre adresse et contourner le blocage.
-
-Le dashboard utilise le serveur de production **waitress** s'il est installé (`sudo apt install python3-waitress`), sinon le serveur intégré de Flask, réservé à un usage en réseau local.
+Pour passer à ce fonctionnement depuis une version plus ancienne : voir [Passer à la 1.3.0](#passer-à-la-130-depuis-une-version-050-ou-plus-récente).
 
 ### Protéger ntfy par un jeton (facultatif)
 
@@ -659,7 +672,7 @@ curl -s -u "telephone:$P" "http://localhost:8080/VOTRE-TOPIC/json?poll=1&since=1
 **3. Enregistrer le jeton dans PloufNAS**, puis vérifier :
 
 ```bash
-cd /srv/dev-disk-by-uuid-$UUID/monitoring   # UUID : voir l'étape 5
+cd "${MON:?}"                            # MON : voir l'étape 2 de l'installation
 sudo python3 config.py --jeton-ntfy      # collez le jeton tk_… affiché à l'étape 2
 sudo systemctl restart monitor-climat    # envoie la notification de démarrage
 journalctl -u monitor-climat -n 5 --no-pager
@@ -755,13 +768,115 @@ ntfy.example.org {
 
 ---
 
-## 📄 Format du fichier CSV
+## 🔧 Dépannage
+
+Premier réflexe : `journalctl -u monitor-climat -n 50 --no-pager` (collecteur) ou `journalctl -u dashboard-climat -n 50 --no-pager` (dashboard).
+
+**Arduino et capteur**
+
+| Symptôme | Piste à explorer |
+|---|---|
+| Port série absent | Vérifiez `ls -l /dev/arduino_nas`, `/dev/ttyUSB*` / `/dev/ttyACM*`, `lsusb`, `dmesg \| tail` ; règle udev : [étape 4](#4-port-série-fixe-règle-udev) |
+| Plus aucune mesure alors que le port est ouvert (souvent après un redémarrage du NAS) | Le collecteur redémarre l'Arduino tout seul (« L'Arduino ne répond plus » dans `journalctl -u monitor-climat`). Si rien ne revient : débranchez et rebranchez le câble USB de l'Arduino |
+| « L'Arduino signale une erreur de lecture du capteur » | Le SHT31 ne répond pas : vérifiez son câblage (SDA/SCL, 3.3V) |
+| Données illisibles | Baudrate 9600 ? Droits série (`dialout`) ? |
+| CSV vide | `journalctl -u monitor-climat -n 50` |
+
+**Notifications**
+
+| Symptôme | Piste à explorer |
+|---|---|
+| Notification ntfy non reçue | Vérifiez que le conteneur tourne : `docker ps \| grep ntfy`, puis testez avec `curl` ([étape 5.4](#5-ntfy-alertes-push)). Seuils non dépassés : aucune alerte n'est envoyée, c'est normal |
+| ntfy inaccessible | Testez `curl http://localhost:8080/v1/health` sur le NAS |
+| `ntfy a refusé la notification (HTTP 401)` ou `(HTTP 403)` | Le serveur ntfy exige un jeton, ou refuse celui de `ntfy.json` : voir [Protéger ntfy par un jeton](#protéger-ntfy-par-un-jeton-facultatif) |
+
+**Dashboard**
+
+| Symptôme | Piste à explorer |
+|---|---|
+| Dashboard inaccessible | Bonne IP ? Pare-feu OMV ? Port 5000 ouvert ? |
+| Liseré rouge, « Aucune mesure reçue depuis… » | Le collecteur ne reçoit plus de mesures : voir « Arduino et capteur » ci-dessus |
+| « Mot de passe incorrect » / « Aucun mot de passe n'est défini » | Sur le NAS : `cd $MON && sudo python3 config.py --mot-de-passe` |
+| « Configuration du NAS illisible ou invalide » | Droits des fichiers à revoir ([étape 8.1](#8-droits-et-services-systemd)), ou fichier abîmé : `sudo python3 config.py --verifier` et `journalctl -u dashboard-climat -n 20` |
+| Mode complet : « Relevé matériel indisponible » | Le relevé est fait par `monitor-climat` : vérifiez qu'il tourne (`systemctl is-active monitor-climat`). Le premier relevé arrive 30 s après son démarrage |
+| Images ou graphique absents, ou ancienne page après une mise à jour | Le dossier `monitoring/static/` est incomplet : recopiez `nas/static` ([étape 6](#6-scripts-et-configuration)), puis Ctrl+F5 |
+| Thème ne change pas | Videz le cache navigateur (Ctrl+F5) |
+
+**Disques**
+
+| Symptôme | Piste à explorer |
+|---|---|
+| Disque affiché `-- °C` ou « Lecture impossible » | Testez `sudo smartctl -j -H -A /dev/sdX` ; installez `smartmontools` si la commande est absente |
+| Disque affiché ⚠️ absent | Il n'est plus vu par le système : vérifiez câble, alimentation et `cat /proc/mdstat`. Retiré volontairement : `sudo systemctl restart monitor-climat` pour l'oublier |
+| Disque affiché 💤 | Il est en veille : PloufNAS ne le réveille pas et montre sa dernière valeur connue |
+
+**Services et installation**
+
+| Symptôme | Piste à explorer |
+|---|---|
+| Service ne démarre pas | `journalctl -u <monitor-climat\|dashboard-climat> -xe` |
+| `Configuration invalide` dans les logs | `sudo python3 config.py --verifier` indique la valeur en cause |
+| Erreur "UUID not found" | Vérifiez que `VOTRE_UUID` a bien été remplacé ([étape 8.2](#8-droits-et-services-systemd)) |
+| Service bloqué au démarrage (`Dependency failed`) | Le volume n'est pas monté ou l'UUID est faux : `grep RequiresMountsFor /etc/systemd/system/*-climat.service` puis `ls /srv/` |
+| `dashboard.py` introuvable | Recopiez `nas/dashboard.py` et le dossier `nas/static/` dans `monitoring` ([étape 6](#6-scripts-et-configuration)) |
+| Erreur `externally-managed-environment` | N'utilisez pas `pip3` : installez les paquets `python3-*` avec `apt` ([étape 3](#3-dépendances)) |
+
+---
+
+## 🔬 Fonctionnement détaillé
+
+### Logique anti-spam
+
+Le script n'envoie une notification **qu'aux transitions** :
+- Normal → Alerte : 1 notification
+- Alerte → Normal : 1 notification (retour à la normale)
+- Alerte → Alerte : aucune notification (pas de spam)
+- Le retour à la normale n'a lieu que sous `seuil - hystérésis` (ex. 78 % pour un seuil à 80 %), pour éviter les rafales quand la valeur oscille autour du seuil.
+- Si l'envoi d'une notification échoue (ntfy indisponible), l'état n'est pas modifié : la notification est retentée au cycle suivant.
+
+### Robustesse
+
+- L'alerte « pas de données » est active dès le démarrage : un capteur muet dès le départ est aussi signalé.
+- Un Arduino débranché ne fait plus planter le service : le port est rouvert automatiquement, et l'absence de données déclenche l'alerte au bout de `DELAI_SANS_DONNEES`.
+- Arduino figé (port ouvert, mais plus aucune ligne) : le collecteur le redémarre par le signal DTR, comme le bouton reset, au bout de `DELAI_RELANCE_ARDUINO`, puis avec un écart doublé à chaque essai. Chaque essai est noté dans `journalctl` (« L'Arduino ne répond plus »).
+- Bus I2C bloqué (le capteur ou le LCD peut rester coincé au milieu d'un échange, par exemple après une micro-coupure de l'USB) : le croquis limite chaque échange à 25 ms au lieu d'attendre indéfiniment, et libère le bus au démarrage et après une perte du capteur.
+- Le dashboard signale les mesures périmées au bout de 5 minutes (`DELAI_MESURES_A_JOUR` dans `dashboard.py`). L'âge de la dernière mesure est calculé par le NAS, avec l'horloge qui a horodaté le CSV.
+- Les lignes série tronquées ou les valeurs hors plage sont ignorées.
+- L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
+- Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
+- Les préférences d'affichage (mode, composants, thème conservé) sont propres à chaque navigateur ; les seuils, alertes et couleurs sont enregistrés sur le NAS.
+
+### Surveillance des disques
+
+Le CPU est relevé chaque minute, les disques toutes les 5 minutes avec `smartctl -n standby` : **un disque en veille n'est jamais réveillé**, il garde sa dernière valeur connue et n'est pas pris en compte pour les alertes tant qu'il dort. Les disques sont identifiés par leur n° de série (le nom `/dev/sdX` peut changer au redémarrage, sans fausse alerte).
+
+**Disque disparu** : le service se souvient des disques du dernier relevé (`systeme.json`). Un disque qui ne revient pas après un redémarrage du NAS est donc signalé dès le démarrage. Si vous retirez un disque **volontairement**, l'alerte part une fois ; le disque est oublié au redémarrage suivant du service (`sudo systemctl restart monitor-climat`). Le relevé est écrit dans `systeme.json`, que le dashboard lit sans interroger les disques.
+
+---
+
+## 🧑‍💻 Développement
+
+**Tests** (depuis la racine du dépôt, sans matériel) :
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+Les tests du dashboard sont ignorés si Flask n'est pas installé sur la machine.
+
+**Format du fichier CSV** :
 
 ```csv
 Date et Heure,Temperature_C,Humidite_Pct
 2026-09-17 19:15:00,22.4,47.2
 2026-09-17 19:16:00,22.5,47.0
 ```
+
+**Protocole série** (9600 bauds, une ligne toutes les 2 s) : `DATA,<temp>,<hum>` pour une mesure valide, `ERR,<code>` quand la lecture est impossible.
+
+> ⚠️ Les **titres** des notifications ntfy ne doivent contenir que de l'ASCII (ils passent dans un en-tête HTTP, encodé en latin-1 : erreur `latin-1 codec can't encode` sinon). Les emojis sont acceptés dans le **corps** du message.
+
+**Contribution** : les PR sont bienvenues ! Ouvrez d'abord une *issue* pour discuter de votre idée avant de coder.
 
 ---
 
@@ -774,12 +889,6 @@ Ce projet est placé sous licence **GNU General Public License v3.0** — voir l
 Ce projet s'inscrit dans la philosophie du logiciel libre, promue par des associations comme [April](https://www.april.org/).
 
 Le partage des connaissances et des outils est essentiel pour une société numérique plus juste et transparente.
-
----
-
-## 🤝 Contribution
-
-Les PR sont bienvenues ! Ouvrez d'abord une *issue* pour discuter de votre idée avant de coder.
 
 ---
 

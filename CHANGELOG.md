@@ -17,6 +17,7 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   (courbes et valeurs grisées, liseré rouge, « Aucune mesure reçue depuis… » avec la date
   si ce n'est pas le jour même) ; âge calculé par le NAS, renvoyé par `/api`
 - Dashboard : date et heure complètes dans l'infobulle des courbes
+- README et aide du dashboard : relance de l'Arduino, bus I2C, mesures périmées
 - README : guide « Accès depuis l'extérieur » — VPN Tailscale (recommandé) ou WireGuard,
   reverse proxy HTTPS avec Caddy (réglages du dashboard et de ntfy, vérifications)
 

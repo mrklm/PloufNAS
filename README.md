@@ -36,6 +36,8 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 - **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") avec sélection aléatoire au chargement.
 - **Alertes push** : Notifications en temps réel via **ntfy** (auto-hébergé) si les seuils de température ou d'humidité sont dépassés.
 - **Alerte "pas de données"** : Notification si aucune donnée n'est reçue depuis plus de 15 minutes (détection d'un capteur débranché ou d'un service planté).
+- **Relance automatique de l'Arduino** : un Arduino qui ne répond plus est redémarré à distance par le NAS, et le croquis débloque lui-même le bus I2C (capteur et LCD) : plus besoin de débrancher la carte après un redémarrage du NAS.
+- **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
 - **Surveillance matérielle** : température et charge du CPU, température et état SMART de chaque disque, avec alertes ntfy (seuils réglables dans le dashboard). Les disques en veille ne sont jamais réveillés.
 - **Démarrage automatique** : Gestion via `systemd` pour une exécution en arrière-plan au démarrage du NAS.
 
@@ -502,6 +504,8 @@ Réglages avancés, en haut de `monitor_climat.py` (redémarrage du service néc
 | `INTERVALLE_LECTURE` | Fréquence de lecture du port série | `5` (secondes) |
 | `INTERVALLE_ECRITURE` | Fréquence d'écriture dans le CSV | `60` (secondes) |
 | `DELAI_RECONNEXION` | Délai entre deux tentatives d'ouverture du port série | `10` (secondes) |
+| `DELAI_RELANCE_ARDUINO` | Silence de l'Arduino (port ouvert, aucune ligne) avant de le redémarrer par le signal DTR | `60` (secondes) |
+| `DELAI_RELANCE_ARDUINO_MAX` | Écart maximal entre deux redémarrages : le délai double à chaque essai sans effet | `30 * 60` (30 min) |
 | `INTERVALLE_SYSTEME` | Fréquence du relevé matériel (les disques : `INTERVALLE_DISQUES` de `systeme.py`, 5 min) | `60` (secondes) |
 
 **Logique anti-spam** : le script n'envoie une notification **qu'aux transitions** :
@@ -515,6 +519,9 @@ Réglages avancés, en haut de `monitor_climat.py` (redémarrage du service néc
 - L'alerte « pas de données » est active dès le démarrage : un capteur muet dès le départ est aussi signalé.
 - Un Arduino débranché ne fait plus planter le service : le port est rouvert automatiquement, et l'absence de données déclenche l'alerte au bout de `DELAI_SANS_DONNEES`.
 - Les préférences d'affichage (mode, composants, thème conservé) sont propres à chaque navigateur ; les seuils, alertes et couleurs sont enregistrés sur le NAS.
+- Arduino figé (port ouvert, mais plus aucune ligne) : le collecteur le redémarre par le signal DTR, comme le bouton reset, au bout de `DELAI_RELANCE_ARDUINO`, puis avec un écart doublé à chaque essai. Chaque essai est noté dans `journalctl` (« L'Arduino ne répond plus »).
+- Bus I2C bloqué (le capteur ou le LCD peut rester coincé au milieu d'un échange, par exemple après une micro-coupure de l'USB) : le croquis limite chaque échange à 25 ms au lieu d'attendre indéfiniment, et libère le bus au démarrage et après une perte du capteur.
+- Le dashboard signale les mesures périmées au bout de 5 minutes (`DELAI_MESURES_A_JOUR` dans `dashboard.py`). L'âge de la dernière mesure est calculé par le NAS, avec l'horloge qui a horodaté le CSV.
 - Les lignes série tronquées ou les valeurs hors plage sont ignorées.
 - L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
 - Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.

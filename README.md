@@ -90,6 +90,8 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
 
+![Schéma de câblage : Arduino, capteur SHT31 et écran LCD I2C](assets/cablage.svg)
+
 | Composant | Broche | Connexion Arduino |
 | :--- | :---: | :--- |
 | **SHT31** | VIN | 3.3V |
@@ -102,6 +104,8 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 | | SCL | A5 (SCL) |
 
 *(Les broches AL/AD du SHT31 doivent rester non connectées pour utiliser l'adresse I2C par défaut `0x44`)*.
+
+Le SHT31 et l'écran partagent le bus I2C : leurs fils SDA arrivent tous les deux sur A4, leurs fils SCL sur A5, et leurs GND sur la même masse. L'écran est attendu à l'adresse `0x3F` ; si le vôtre reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
 
 ---
 

@@ -18,6 +18,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   si ce n'est pas le jour même) ; âge calculé par le NAS, renvoyé par `/api`
 - Dashboard : date et heure complètes dans l'infobulle des courbes
 - README et aide du dashboard : relance de l'Arduino, bus I2C, mesures périmées
+- README : schéma de câblage Arduino / SHT31 / LCD (`assets/cablage.svg`), note sur
+  l'adresse de l'écran (`0x3F` ou `0x27`)
 - README : guide « Accès depuis l'extérieur » — VPN Tailscale (recommandé) ou WireGuard,
   reverse proxy HTTPS avec Caddy (réglages du dashboard et de ntfy, vérifications)
 

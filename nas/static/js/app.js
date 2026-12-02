@@ -698,27 +698,30 @@ function renderTendance(t) {
         + `humidité ${decrire(t.hum, 2, 'points')}.`;
 }
 
-function renderEvenements(evenements) {
-    const liste = document.getElementById('evenements');
-    if (evenements.length === 0) {
-        liste.replaceChildren(creer('li', '', 'Aucun événement sur les 30 derniers jours.'));
-        return;
+const NB_EVENEMENTS_AFFICHES = 3;     // les suivants sont dans la bulle de l'icône
+
+function creerEvenement(e) {
+    const li = creer('li', e.en_cours ? 'en-cours' : '');
+    const duree = (e.en_cours ? 'depuis ' : 'pendant ') + formaterDureePrecise(e.duree);
+    let texte;
+    if (e.type === 'coupure') {
+        texte = `🔌 Aucune mesure ${duree}`;
+    } else {
+        const [nom, unite] = e.type === 'temp' ? ['🌡️ Température', '°C'] : ['💧 Humidité', '%'];
+        texte = `${nom} > ${e.seuil.toLocaleString('fr-FR')}\u00a0${unite} ${duree}, `
+              + `max\u00a0${formaterNombre(e.pic)}\u00a0${unite}`;
     }
-    liste.replaceChildren(...evenements.map(e => {
-        const li = creer('li', e.en_cours ? 'en-cours' : '');
-        const duree = (e.en_cours ? 'depuis ' : 'pendant ') + formaterDureePrecise(e.duree);
-        let texte;
-        if (e.type === 'coupure') {
-            texte = `🔌 Aucune mesure ${duree}`;
-        } else {
-            const [nom, unite] = e.type === 'temp' ? ['🌡️ Température', '°C'] : ['💧 Humidité', '%'];
-            texte = `${nom} > ${e.seuil.toLocaleString('fr-FR')} ${unite} ${duree}, `
-                  + `max ${formaterNombre(e.pic)} ${unite}`;
-        }
-        li.append(creer('span', 'quand', formaterHorodatage(e.debut, ' à ').slice(0, -3)
-                        + (e.en_cours ? ' (en cours)' : '')), texte);
-        return li;
-    }));
+    li.append(creer('span', 'quand', formaterHorodatage(e.debut, ' à ').slice(0, -3)
+                    + (e.en_cours ? ' (en cours)' : '')), texte);
+    return li;
+}
+
+function renderEvenements(evenements) {
+    const remplir = (id, liste) => document.getElementById(id).replaceChildren(
+        ...(liste.length ? liste.map(creerEvenement)
+                         : [creer('li', '', 'Aucun événement sur les 30 derniers jours.')]));
+    remplir('evenements', evenements.slice(0, NB_EVENEMENTS_AFFICHES));
+    remplir('evenementsTous', evenements);
 }
 
 async function updateAnalyse() {
@@ -770,6 +773,7 @@ document.getElementById('helpModal').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (document.activeElement.closest('.voir-evenements')) document.activeElement.blur();
     if (document.getElementById('helpModal').classList.contains('active')) closeHelp();
     else if (modaleParametres.classList.contains('active')) closeSettings();
 });

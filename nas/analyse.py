@@ -14,7 +14,7 @@ INTERVALLE_MESURES = 60         # une ligne par minute dans le CSV (INTERVALLE_E
 JOURS_ANALYSES = 30             # les événements plus anciens ne sont pas recherchés
 NB_LIGNES = JOURS_ANALYSES * JOUR // INTERVALLE_MESURES
 DELAI_COUPURE = 15 * 60         # trou signalé comme une coupure (même délai que l'alerte ntfy)
-NB_EVENEMENTS = 5
+NB_EVENEMENTS = 10              # la page en montre 3, les autres au survol de l'icône
 
 # Courbes longues : durée affichée et durée de chaque point (moyenne)
 PERIODES = {"24h": (JOUR, 10 * 60), "7j": (7 * JOUR, HEURE)}

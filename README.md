@@ -409,7 +409,7 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 
 - **Statistiques** : minimum, moyenne et maximum sur 24 h et 7 jours. Si la période n'est pas entièrement couverte, la durée réellement mesurée est indiquée.
 - **Tendance** : moyenne de la dernière heure, comparée à la même heure la veille. « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité.
-- **Événements récents** : les 5 derniers des 30 derniers jours. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
+- **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
 
 Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
 
@@ -616,7 +616,7 @@ En haut de `monitor_climat.py` (redémarrage du service nécessaire) :
 
 En haut de `dashboard.py` (redémarrage de `dashboard-climat` nécessaire) : `DELAI_MESURES_A_JOUR`, délai sans nouvelle mesure avant que le dashboard la signale comme périmée (`5 * 60`, 5 min).
 
-En haut de `analyse.py` (même redémarrage) : `DELAI_COUPURE` (durée sans mesure signalée comme une coupure, 15 min), `NB_EVENEMENTS` (5) et `JOURS_ANALYSES` (30).
+En haut de `analyse.py` (même redémarrage) : `DELAI_COUPURE` (durée sans mesure signalée comme une coupure, 15 min), `NB_EVENEMENTS` (10) et `JOURS_ANALYSES` (30).
 
 ---
 

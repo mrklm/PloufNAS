@@ -89,6 +89,18 @@ body {
 .analyse tbody th { text-align: left; font-weight: normal; }
 .analyse tbody tr + tr { border-top: 1px solid var(--bg); }
 .analyse p { margin: 0; }
+.titre-icone { display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 4px; }
+.titre-icone h2 { margin: 0; }
+.titre-icone img { display: block; width: 36px; height: 36px; }
+/* Les 10 derniers événements, au survol de l'icône (ou au toucher, ou au clavier).
+   La bulle touche l'icône : le curseur peut y entrer sans la refermer. */
+.voir-evenements button { display: block; padding: 0; border: none; background: none; cursor: help; }
+.bulle {
+    display: none; position: absolute; top: 36px; left: 0; right: 0; z-index: 10;
+    padding: 10px; border-radius: 6px; border: 1px solid var(--fg);
+    background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+}
+.voir-evenements:hover .bulle, .voir-evenements:focus-within .bulle { display: block; }
 .analyse .note { font-size: 0.85em; opacity: 0.8; margin-top: 2px; }
 .analyse table + .note + h2 { margin-top: 8px; }
 .analyse ul { margin: 0; padding: 0; list-style: none; }
@@ -101,7 +113,7 @@ body {
 /* ============================================= */
 body.mode-full .ambiance {
     display: grid;
-    grid-template-columns: 80px 140px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 80px 140px minmax(0, 1fr) minmax(0, 2fr);
     gap: 15px;
     align-items: center;
     padding: 10px 15px;
@@ -117,7 +129,7 @@ body.mode-full .ambiance .values .value { padding: 6px 10px; font-size: 1em; wid
 body.mode-full .ambiance .courbes { grid-column: 3; }
 body.mode-full .ambiance .chart { height: 190px; }
 body.mode-full .analyse { display: flex; gap: 20px; align-self: start; grid-column: 4; }
-body.mode-full .analyse-partie { flex: 1 1 0; min-width: 0; }
+body.mode-full .analyse-partie { flex: 1 1 0; min-width: 0; position: relative; }
 /* Analyse masquée dans les paramètres : le graphique reprend toute la largeur */
 body.mode-full.sans-analyse .analyse { display: none; }
 body.mode-full.sans-analyse .ambiance .courbes { grid-column: 3 / -1; }

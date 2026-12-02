@@ -94,10 +94,10 @@ class TestEvenements(unittest.TestCase):
         self.assertEqual(analyse.evenements(mesures, T0 + 10 * MIN, SEUILS), [])
 
     def test_nombre_limite(self):
-        mesures = serie([31, 20] * 8)
+        mesures = serie([31, 20] * 12)
         liste = analyse.evenements(mesures, mesures[-1][0], SEUILS)
         self.assertEqual(len(liste), analyse.NB_EVENEMENTS)
-        self.assertEqual(liste[0]["debut"], "2026-12-01 18:14:00")
+        self.assertEqual(liste[0]["debut"], "2026-12-01 18:22:00")
 
 
 class TestCourbe(unittest.TestCase):

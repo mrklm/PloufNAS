@@ -12,6 +12,11 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
   avec LCD et bouton en facade + capteurs int/ext ?
 
+## [1.4.0] - 2026-12-02
+
+> **Mise à jour :** procédure courante du README, plus le croquis Arduino à téléverser
+> (sans lui, seule la relance par le NAS protège d'un Arduino figé).
+
 ### Ajouté
 - Dashboard : mesures signalées comme périmées après 5 min sans nouvelle ligne dans le CSV
   (courbes et valeurs grisées, liseré rouge, « Aucune mesure reçue depuis… » avec la date
@@ -301,7 +306,8 @@ de démonstration pour le CPU et les disques.
 - Services systemd pour le démarrage automatique
 - Documentation initiale (README)
 
-[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.3.0...HEAD
+[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/mrklm/PloufNAS/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/mrklm/PloufNAS/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mrklm/PloufNAS/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mrklm/PloufNAS/compare/v1.0.0...v1.1.0

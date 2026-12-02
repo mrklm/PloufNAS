@@ -51,9 +51,13 @@ function enregistrerPrefs() {
         showCpu: document.getElementById('showCpu').checked,
         showAnalyse: document.getElementById('showAnalyse').checked,
         periode: periode,
-        keepTheme: document.getElementById('keepTheme').checked,
+        themeAleatoire: document.getElementById('themeAleatoire').checked,
         theme: document.getElementById('themeSelector').value
     };
+    ecrirePrefs(prefs);
+}
+
+function ecrirePrefs(prefs) {
     try {
         localStorage.setItem(CLE_PREFS, JSON.stringify(prefs));
     } catch (e) { /* navigation privée : préférences non conservées */ }
@@ -66,7 +70,7 @@ function appliquerPrefs() {
     if (typeof prefs.showCpu === 'boolean') document.getElementById('showCpu').checked = prefs.showCpu;
     if (typeof prefs.showAnalyse === 'boolean') document.getElementById('showAnalyse').checked = prefs.showAnalyse;
     if (Object.hasOwn(PERIODES, prefs.periode)) choisirPeriode(prefs.periode);
-    document.getElementById('keepTheme').checked = !!prefs.keepTheme;
+    document.getElementById('themeAleatoire').checked = !!prefs.themeAleatoire;
     return prefs;
 }
 
@@ -110,6 +114,11 @@ function applyTheme(themeName) {
     appliquerCouleursGraphique();
 }
 
+// Le thème seul : les autres préférences attendent le bouton « Appliquer »
+function memoriserTheme(theme) {
+    ecrirePrefs({ ...lirePrefs(), theme });
+}
+
 function initThemes(prefs) {
     const selector = document.getElementById('themeSelector');
     const keys = Object.keys(THEMES);
@@ -119,12 +128,17 @@ function initThemes(prefs) {
         opt.innerText = k;
         selector.appendChild(opt);
     });
-    const theme = (prefs.keepTheme && THEMES[prefs.theme])
+    // Dernier thème utilisé ; au hasard à la première visite ou si l'option est cochée
+    const theme = (!prefs.themeAleatoire && THEMES[prefs.theme])
         ? prefs.theme
         : keys[Math.floor(Math.random() * keys.length)];
     selector.value = theme;
     applyTheme(theme);
-    selector.addEventListener('change', (e) => applyTheme(e.target.value));
+    memoriserTheme(theme);
+    selector.addEventListener('change', (e) => {
+        applyTheme(e.target.value);
+        memoriserTheme(e.target.value);
+    });
     document.getElementById('modeSelector').addEventListener('change', updateModeUI);
 }
 

@@ -57,7 +57,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 - **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, coupures de mesures).
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
-- **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") avec sélection aléatoire au chargement.
+- **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") ; le dernier choisi est conservé, ou tiré au hasard à chaque chargement (option).
 
 **Fiabilité**
 - **Relance automatique de l'Arduino** : un Arduino qui ne répond plus est redémarré à distance par le NAS, et le croquis débloque lui-même le bus I2C (capteur et LCD) : plus besoin de débrancher la carte après un redémarrage du NAS.
@@ -870,7 +870,7 @@ Le script n'envoie une notification **qu'aux transitions** :
 - Les lignes série tronquées ou les valeurs hors plage sont ignorées.
 - L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
 - Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
-- Les préférences d'affichage (mode, composants, période du graphique, thème conservé) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
+- Les préférences d'affichage (mode, composants, période du graphique, dernier thème choisi) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
 
 ### Surveillance des disques
 

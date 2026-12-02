@@ -17,6 +17,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   correspondance avec les inscriptions du SHT31 (`SCL/T` = SCL, `SAA/RH` = SDA), écran LCD
   indiqué comme optionnel
 - Dashboard : icônes des statistiques et des événements agrandies
+- Dashboard : le dernier thème choisi est conservé dans le navigateur ; le thème au hasard à
+  chaque chargement devient une option
 
 ## [1.5.0] - 2026-12-02
 

@@ -14,7 +14,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - README : câblage redessiné d'après les vraies cartes (Uno R3, SHT31, LCD), brochage du Nano,
-  correspondance avec les inscriptions du SHT31 (`SCL/T` = SCL, `SAA/RH` = SDA)
+  correspondance avec les inscriptions du SHT31 (`SCL/T` = SCL, `SAA/RH` = SDA), écran LCD
+  indiqué comme optionnel
 - Dashboard : icônes des statistiques et des événements agrandies
 
 ## [1.5.0] - 2026-12-02

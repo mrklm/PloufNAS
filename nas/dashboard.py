@@ -18,6 +18,7 @@ from datetime import datetime
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
+import analyse
 import config
 import systeme
 
@@ -105,6 +106,38 @@ def etat_mesures(mesures, maintenant=None):
     etat.update(age=age, a_jour=age <= DELAI_MESURES_A_JOUR,
                 meme_jour=derniere.date() == maintenant.date())
     return etat
+
+
+class Historique:
+    """Mesures des derniers jours, relues seulement quand le CSV a changé."""
+
+    def __init__(self):
+        self.signature = None
+        self.mesures = []
+        self.verrou = threading.Lock()
+
+    def lire(self, chemin):
+        with self.verrou:
+            try:
+                infos = os.stat(chemin)
+                signature = (chemin, infos.st_mtime_ns, infos.st_size)
+                if signature != self.signature:
+                    self.mesures = analyse.lire_mesures(
+                        lire_dernieres_lignes(chemin, analyse.NB_LIGNES, taille_bloc=65536))
+                    self.signature = signature
+            except FileNotFoundError:
+                return []
+            return self.mesures
+
+
+historique = Historique()
+
+
+def mesures_analysees(cfg, maintenant):
+    """Historique à partir de la date de début réglée dans les paramètres."""
+    debut = cfg["analyse"]["debut"]
+    debut = datetime.fromisoformat(debut).timestamp() if debut else 0
+    return analyse.depuis(historique.lire(config.chemin_csv(cfg)), debut, maintenant)
 
 
 # ============================================================
@@ -245,6 +278,30 @@ def api():
     return jsonify(etat_mesures(dernieres_mesures(config.chemin_csv(cfg))))
 
 
+@app.route("/api/courbe/<periode>")
+def api_courbe(periode):
+    """Courbes sur 24 h ou 7 jours (points moyennés)."""
+    if periode not in analyse.PERIODES:
+        return erreur("Période inconnue.", 404)
+    try:
+        cfg = config.charger()
+    except config.ConfigInvalide as e:
+        return erreur(f"Configuration invalide sur le NAS : {e}", 500)
+    maintenant = time.time()
+    return jsonify(analyse.courbe(mesures_analysees(cfg, maintenant), maintenant, periode))
+
+
+@app.route("/api/analyse")
+def api_analyse():
+    """Statistiques, tendance et événements récents."""
+    try:
+        cfg = config.charger()
+    except config.ConfigInvalide as e:
+        return erreur(f"Configuration invalide sur le NAS : {e}", 500)
+    maintenant = time.time()
+    return jsonify(analyse.analyser(mesures_analysees(cfg, maintenant), maintenant, cfg["seuils"]))
+
+
 @app.route("/api/systeme")
 def api_systeme():
     """Dernier relevé matériel écrit par monitor_climat.py (il ne relit pas les disques)."""
@@ -290,7 +347,7 @@ def enregistrer_config():
         except config.ConfigInvalide as e:
             return erreur(str(e), 400)
         try:
-            config.enregistrer_reglages(nouvelle)   # seuils, alertes, couleurs uniquement
+            config.enregistrer_reglages(nouvelle)   # jamais config.json ni ntfy.json
         except OSError as e:
             log.error("Écriture des réglages impossible : %s", e)
             return erreur("Impossible d'enregistrer la configuration sur le NAS.", 500)

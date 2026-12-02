@@ -54,6 +54,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 
 **Dashboard**
 - **Dashboard Web** : interface légère en Flask + Chart.js (servie en local, fonctionne sans Internet), accessible sur tout le réseau local.
+- **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, coupures de mesures).
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
 - **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") avec sélection aléatoire au chargement.
@@ -254,12 +255,7 @@ curl -d "Test alerte climat" http://localhost:8080/VOTRE-TOPIC
 
 ```bash
 # Scripts + dossier static/ (page web, styles, icônes, Chart.js)
-sudo cp -r ~/PloufNAS/nas/monitor_climat.py \
-           ~/PloufNAS/nas/config.py \
-           ~/PloufNAS/nas/systeme.py \
-           ~/PloufNAS/nas/dashboard.py \
-           ~/PloufNAS/nas/static \
-           "${MON:?}/"
+sudo cp -r ~/PloufNAS/nas/*.py ~/PloufNAS/nas/static "${MON:?}/"
 
 # Vérifier
 ls -la "${MON:?}" "${MON:?}/static"
@@ -271,7 +267,7 @@ ls -la "${MON:?}" "${MON:?}/static"
 |---|---|---|
 | `config.json` | port série, fichier CSV, empreinte du mot de passe, section `dashboard` | lecture |
 | `ntfy.json` | adresse ntfy (avec votre topic) et jeton | aucun |
-| `reglages/reglages.json` | seuils, alertes et couleurs | lecture et écriture |
+| `reglages/reglages.json` | seuils, alertes, couleurs et début de l'analyse | lecture et écriture |
 
 Les chemins sont relatifs au dossier `monitoring` : vous n'avez pas à y recopier l'UUID.
 
@@ -407,7 +403,17 @@ Ce que signifie l'affichage :
 
 Le survol des courbes affiche la date et l'heure de chaque mesure.
 
-Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes et les couleurs sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
+**Période du graphique** : 30 min (mesures brutes), 24 h (moyennes sur 10 min) ou 7 jours (moyennes sur 1 h). Une coupure de mesures apparaît comme un trou dans les courbes.
+
+**Analyse** (mode complet, calculée à partir de `climat.csv`) :
+
+- **Statistiques** : minimum, moyenne et maximum sur 24 h et 7 jours. Si la période n'est pas entièrement couverte, la durée réellement mesurée est indiquée.
+- **Tendance** : moyenne de la dernière heure, comparée à la même heure la veille. « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité.
+- **Événements récents** : les 5 derniers des 30 derniers jours. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
+
+Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
+
+Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes, les couleurs et le début de l'analyse sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
 
 **Optionnel** — accès depuis l'extérieur : voir [Accès depuis l'extérieur](#accès-depuis-lextérieur) (VPN recommandé, ou reverse proxy HTTPS). ⚠️ **N'exposez jamais le dashboard directement sur Internet**.
 
@@ -440,7 +446,7 @@ MON=/srv/dev-disk-by-uuid-$UUID/monitoring
 cd ~/PloufNAS && git pull --ff-only
 
 # 2. Copier les scripts et la page web (les droits des fichiers existants sont conservés)
-sudo cp nas/monitor_climat.py nas/config.py nas/systeme.py nas/dashboard.py "${MON:?}/"
+sudo cp nas/*.py "${MON:?}/"
 sudo cp -r nas/static/. "${MON:?}/static/"
 
 # 3. Redémarrer les services et vérifier
@@ -461,7 +467,7 @@ La 1.3.0 fait tourner le dashboard sans root (voir [Dashboard sans root](#dashbo
 UUID=collez-ici-votre-uuid
 MON=/srv/dev-disk-by-uuid-$UUID/monitoring
 cd ~/PloufNAS && git pull
-sudo cp nas/config.py nas/monitor_climat.py nas/dashboard.py "${MON:?}/" && sudo cp -r nas/static/. "${MON:?}/static/"
+sudo cp nas/*.py "${MON:?}/" && sudo cp -r nas/static/. "${MON:?}/static/"
 
 # Répartition automatique de config.json en trois fichiers (vos réglages sont conservés)
 sudo systemctl restart monitor-climat
@@ -500,8 +506,7 @@ sudo rm -f "${MON:?}"/setup_dashboard.py "${MON:?}"/index.html
 sudo rm -rf "${MON:?}"/assets "${MON:?}"/__pycache__
 
 # 6. Copier la nouvelle version, puis créer la configuration
-sudo cp -r ~/PloufNAS/nas/monitor_climat.py ~/PloufNAS/nas/config.py ~/PloufNAS/nas/systeme.py \
-           ~/PloufNAS/nas/dashboard.py ~/PloufNAS/nas/static $MON/
+sudo cp -r ~/PloufNAS/nas/*.py ~/PloufNAS/nas/static "${MON:?}/"
 cd $MON
 sudo python3 config.py --init
 sudo nano ntfy.json                   # reportez le topic noté à l'étape 2 dans "ntfy_url"
@@ -553,7 +558,7 @@ Une fois que tout fonctionne, vous pouvez supprimer `$MON/alertes.json` et, apr�
 
 Les seuils se règlent dans le panneau **⚙️ Paramètres** du dashboard (section « Alertes climat », mot de passe requis) ou dans `reglages/reglages.json`. Ils sont pris en compte **sans redémarrer** le service : `monitor_climat.py` relit les fichiers de configuration dès qu'ils changent. Une configuration invalide est ignorée (l'ancienne reste active) et signalée dans `journalctl`.
 
-Paramètres (`seuils.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`, les autres dans `config.json`) :
+Paramètres (`seuils.*` et `analyse.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`, les autres dans `config.json`) :
 
 | Paramètre | Description | Valeur par défaut |
 |---|---|---|
@@ -561,6 +566,7 @@ Paramètres (`seuils.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`
 | `seuils.hum_max` | Seuil d'humidité (%) | `80.0` |
 | `seuils.temp_hysteresis` | Écart sous le seuil avant le retour à la normale (température) | `1.0` (°C) |
 | `seuils.hum_hysteresis` | Écart sous le seuil avant le retour à la normale (humidité) | `2.0` (%) |
+| `analyse.debut` | Les mesures antérieures sont ignorées par l'analyse (`AAAA-MM-JJTHH:MM`, heure du NAS) | vide (tout l'historique) |
 | `ntfy_url` | URL ntfy + topic | `http://localhost:8080/VOTRE-TOPIC` |
 | `ntfy_jeton` | Jeton d'accès ntfy, à enregistrer avec `sudo python3 config.py --jeton-ntfy` (facultatif) | vide (pas d'authentification) |
 | `port_serie` | Port série de l'Arduino | `/dev/arduino_nas` |
@@ -610,6 +616,8 @@ En haut de `monitor_climat.py` (redémarrage du service nécessaire) :
 
 En haut de `dashboard.py` (redémarrage de `dashboard-climat` nécessaire) : `DELAI_MESURES_A_JOUR`, délai sans nouvelle mesure avant que le dashboard la signale comme périmée (`5 * 60`, 5 min).
 
+En haut de `analyse.py` (même redémarrage) : `DELAI_COUPURE` (durée sans mesure signalée comme une coupure, 15 min), `NB_EVENEMENTS` (5) et `JOURS_ANALYSES` (30).
+
 ---
 
 ## 🔐 Sécurité
@@ -619,7 +627,7 @@ En haut de `dashboard.py` (redémarrage de `dashboard-climat` nécessaire) : `DE
 - ✅ Après **5 mots de passe incorrects en 15 minutes**, l'adresse IP concernée est bloquée jusqu'à la fin de ce délai.
 - ✅ La page applique une politique de sécurité stricte (CSP : aucun script extérieur ni en ligne, pas d'affichage dans un cadre) et les réglages ne peuvent pas être envoyés depuis un autre site.
 - ✅ Restreindre l'accès au **LAN** via pare-feu
-- ✅ Le dashboard tourne sous un compte dédié **sans droits**, dans un service systemd durci : il ne peut ni lire l'adresse ntfy et son jeton, ni modifier les scripts ; il n'écrit que les seuils, alertes et couleurs (voir [Dashboard sans root](#dashboard-sans-root))
+- ✅ Le dashboard tourne sous un compte dédié **sans droits**, dans un service systemd durci : il ne peut ni lire l'adresse ntfy et son jeton, ni modifier les scripts ; il n'écrit que les seuils, alertes, couleurs et début de l'analyse (voir [Dashboard sans root](#dashboard-sans-root))
 - ✅ Choisir un **nom de topic ntfy long et aléatoire** (il fait office de mot de passe)
 - ✅ Garder le système à jour (`sudo apt update && sudo apt upgrade`)
 
@@ -630,7 +638,7 @@ Le dashboard est le seul service accessible par le réseau : s'il présentait un
 - il tourne sous le compte système `ploufnas`, sans mot de passe ni shell, dans un service systemd durci (système en lecture seule, aucun privilège possible) ;
 - il **lit** `config.json` (groupe `ploufnas`, droits `640`) pour vérifier le mot de passe, mais ne peut pas le modifier ;
 - il ne peut **pas lire** `ntfy.json` : impossible pour un attaquant d'envoyer de fausses notifications sur votre téléphone ;
-- il n'**écrit** que dans `reglages/`, et la surveillance n'y lit que les seuils, alertes et couleurs, toujours validés : un fichier falsifié ne peut rien faire d'autre que changer un seuil.
+- il n'**écrit** que dans `reglages/`, et seuls les seuils, alertes, couleurs et début de l'analyse y sont lus, toujours validés : un fichier falsifié ne peut rien faire d'autre que changer ces réglages.
 
 Pour passer à ce fonctionnement depuis une version plus ancienne : voir [Passer à la 1.3.0](#passer-à-la-130-depuis-une-version-050-ou-plus-récente).
 
@@ -822,7 +830,7 @@ Premier réflexe : `journalctl -u monitor-climat -n 50 --no-pager` (collecteur) 
 | `Configuration invalide` dans les logs | `sudo python3 config.py --verifier` indique la valeur en cause |
 | Erreur "UUID not found" | Vérifiez que `VOTRE_UUID` a bien été remplacé ([étape 8.2](#8-droits-et-services-systemd)) |
 | Service bloqué au démarrage (`Dependency failed`) | Le volume n'est pas monté ou l'UUID est faux : `grep RequiresMountsFor /etc/systemd/system/*-climat.service` puis `ls /srv/` |
-| `dashboard.py` introuvable | Recopiez `nas/dashboard.py` et le dossier `nas/static/` dans `monitoring` ([étape 6](#6-scripts-et-configuration)) |
+| `dashboard.py` introuvable, ou `No module named 'analyse'` | Recopiez tous les scripts `nas/*.py` et le dossier `nas/static/` dans `monitoring` ([étape 6](#6-scripts-et-configuration)) |
 | Erreur `externally-managed-environment` | N'utilisez pas `pip3` : installez les paquets `python3-*` avec `apt` ([étape 3](#3-dépendances)) |
 
 ---
@@ -848,7 +856,7 @@ Le script n'envoie une notification **qu'aux transitions** :
 - Les lignes série tronquées ou les valeurs hors plage sont ignorées.
 - L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
 - Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
-- Les préférences d'affichage (mode, composants, thème conservé) sont propres à chaque navigateur ; les seuils, alertes et couleurs sont enregistrés sur le NAS.
+- Les préférences d'affichage (mode, composants, période du graphique, thème conservé) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
 
 ### Surveillance des disques
 

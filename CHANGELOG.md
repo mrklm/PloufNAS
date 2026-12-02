@@ -12,6 +12,19 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
   avec LCD et bouton en facade + capteurs int/ext ?
 
+### Ajouté
+- Dashboard : période du graphique au choix, 30 min, 24 h ou 7 jours (moyennes par 10 min ou
+  par heure, coupures visibles)
+- Dashboard : analyse des mesures en mode complet, à droite du graphique réduit de moitié :
+  min / moyenne / max sur 24 h et 7 jours, comparaison avec la veille à la même heure,
+  5 derniers événements (seuils dépassés, coupures de plus de 15 min) ; peut être masquée
+- Paramètres : date avant laquelle les mesures sont ignorées par l'analyse (`analyse.debut`)
+- Nouveau fichier `analyse.py`, à copier avec les autres scripts
+
+### Modifié
+- README : les scripts se copient avec `nas/*.py`, pour ne pas en oublier
+- Dashboard : virgule décimale dans les valeurs affichées
+
 ## [1.4.0] - 2026-12-02
 
 > **Mise à jour :** procédure courante du README, plus le croquis Arduino à téléverser

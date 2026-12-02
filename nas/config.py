@@ -6,7 +6,8 @@ les droits root) n'ait accès qu'au strict nécessaire :
     config.json              port série, CSV, mot de passe, section « dashboard »
                              (root ; lisible par le dashboard)
     ntfy.json                adresse ntfy et jeton (root uniquement)
-    reglages/reglages.json   seuils, alertes et couleurs (modifiables par le dashboard)
+    reglages/reglages.json   seuils, alertes, couleurs et début d'analyse
+                             (modifiables par le dashboard)
 
 Ils sont créés avec les valeurs par défaut au premier lancement. Un config.json
 d'une version précédente (tout dans un seul fichier) est réparti automatiquement.
@@ -28,6 +29,7 @@ import re
 import secrets
 import sys
 import tempfile
+from datetime import datetime
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 CHEMIN_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -37,7 +39,7 @@ DOSSIER_REGLAGES = "reglages"
 NOM_REGLAGES = "reglages.json"
 
 CLES_NTFY = ("ntfy_url", "ntfy_jeton")                       # rangées dans ntfy.json
-CLES_REGLAGES = ("seuils", "alertes_systeme", "couleurs")    # rangées dans reglages.json
+CLES_REGLAGES = ("seuils", "alertes_systeme", "couleurs", "analyse")    # rangées dans reglages.json
 
 NTFY_NON_CONFIGURE = "http://localhost:8080/VOTRE-TOPIC"
 
@@ -72,6 +74,9 @@ DEFAUTS = {
         "temperature": "#FF3B3B",
         "humidity": "#3B8BFF",
     },
+    "analyse": {
+        "debut": "",                      # "AAAA-MM-JJTHH:MM" ; vide : tout l'historique
+    },
 }
 
 # Plages acceptées : protège contre une saisie absurde ou un fichier abîmé.
@@ -83,6 +88,7 @@ PLAGES_SEUILS = {
 }
 PLAGE_ALERTES_SYSTEME = (20, 120)        # °C
 RE_COULEUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+RE_DEBUT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\Z", re.ASCII)
 RE_JETON = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")   # jetons ntfy : tk_ + 29 caractères
 
 
@@ -105,6 +111,21 @@ def _nombre(valeur, nom, plage):
 def _booleen(valeur, nom):
     if not isinstance(valeur, bool):
         raise ConfigInvalide(f"« {nom} » doit valoir true ou false.")
+    return valeur
+
+
+def _debut_analyse(valeur):
+    """Date et heure du NAS, ou chaîne vide (tout l'historique)."""
+    if valeur == "":
+        return valeur
+    try:
+        if not isinstance(valeur, str) or not RE_DEBUT.match(valeur):
+            raise ValueError
+        if not 2000 <= datetime.fromisoformat(valeur).year < 2100:
+            raise ValueError
+    except ValueError:
+        raise ConfigInvalide("Début de l'analyse invalide "
+                             "(format attendu : AAAA-MM-JJTHH:MM).") from None
     return valeur
 
 
@@ -148,6 +169,12 @@ def valider_reglages_dashboard(donnees, base):
             if not isinstance(couleurs[cle], str) or not RE_COULEUR.match(couleurs[cle]):
                 raise ConfigInvalide(f"Couleur « {cle} » invalide (format attendu : #RRGGBB).")
             resultat["couleurs"][cle] = couleurs[cle].upper()
+
+    analyse = donnees.get("analyse", {})
+    if not isinstance(analyse, dict):
+        raise ConfigInvalide("« analyse » doit être un objet.")
+    if "debut" in analyse:
+        resultat["analyse"]["debut"] = _debut_analyse(analyse["debut"])
 
     return resultat
 
@@ -343,7 +370,7 @@ def enregistrer_ntfy(config, chemin=None):
 
 
 def enregistrer_reglages(config, chemin=None):
-    """reglages/reglages.json : seuils, alertes et couleurs (rien de secret)."""
+    """reglages/reglages.json : seuils, alertes, couleurs, début d'analyse (rien de secret)."""
     _ecrire_json(chemins(chemin)[2], _partie(config, CLES_REGLAGES), 0o644)
 
 
@@ -366,6 +393,7 @@ def vue_publique(config):
         "seuils": config["seuils"],
         "alertes_systeme": config["alertes_systeme"],
         "couleurs": config["couleurs"],
+        "analyse": config["analyse"],
         "mot_de_passe_defini": bool(config["mot_de_passe_hash"]),
     }
 

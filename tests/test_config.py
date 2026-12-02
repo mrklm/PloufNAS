@@ -119,7 +119,7 @@ class TestFichier(unittest.TestCase):
         self.assertEqual(self.mode("ntfy"), 0o600)
         self.assertEqual(self.mode("reglages"), 0o644)
         self.assertEqual(set(self.lire("ntfy")), {"ntfy_url", "ntfy_jeton"})
-        self.assertEqual(set(self.lire("reglages")), {"seuils", "alertes_systeme", "couleurs"})
+        self.assertEqual(set(self.lire("reglages")), {"seuils", "alertes_systeme", "couleurs", "analyse"})
         self.assertFalse(set(self.lire("config")) & set(config.CLES_NTFY + config.CLES_REGLAGES))
 
     def test_repartition_d_un_ancien_config_json(self):
@@ -208,6 +208,19 @@ class TestFichier(unittest.TestCase):
         with open(os.path.join(self.dossier.name, "alertes.json"), "w") as f:
             f.write("{pas du json")
         self.assertEqual(config.charger(self.chemin), config.DEFAUTS)
+
+    def test_debut_analyse(self):
+        cfg = config.valider_reglages_dashboard({"analyse": {"debut": "2026-12-01T18:00"}},
+                                                config.DEFAUTS)
+        self.assertEqual(cfg["analyse"]["debut"], "2026-12-01T18:00")
+        cfg = config.valider_reglages_dashboard({"analyse": {"debut": ""}}, cfg)
+        self.assertEqual(cfg["analyse"]["debut"], "")
+
+    def test_debut_analyse_invalide(self):
+        for debut in (None, 12, "hier", "2026-12-01", "2026-13-01T18:00", "0001-01-01T00:00",
+                      "9999-12-31T23:59", "2026-12-01T18:00\n"):
+            with self.subTest(debut=debut), self.assertRaises(config.ConfigInvalide):
+                config.valider_reglages_dashboard({"analyse": {"debut": debut}}, config.DEFAUTS)
 
     def test_aller_retour(self):
         cfg = config.valider_reglages_dashboard({"seuils": {"hum_max": 65}}, config.DEFAUTS)

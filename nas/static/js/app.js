@@ -24,7 +24,7 @@ let tempColor = '#FF3B3B';
 let humColor  = '#3B8BFF';
 const COULEUR_PERIMEE = '#9E9E9E';   // courbes grisées quand les mesures n'arrivent plus
 let mesuresAJour = true;
-let horodatages = [];                // "AAAA-MM-JJ HH:MM:SS" de chaque point, pour l'infobulle
+let horodatages = [];                // date complète de chaque point, pour l'infobulle
 let motDePasse = null;          // gardé en mémoire le temps de la page uniquement
 let seuils = { temp_max: 30, hum_max: 80 };
 let configNAS = null;           // derniers réglages reçus du NAS (pour annuler les modifications)
@@ -49,6 +49,8 @@ function enregistrerPrefs() {
         mode: document.getElementById('modeSelector').value,
         showDisks: document.getElementById('showDisks').checked,
         showCpu: document.getElementById('showCpu').checked,
+        showAnalyse: document.getElementById('showAnalyse').checked,
+        periode: periode,
         keepTheme: document.getElementById('keepTheme').checked,
         theme: document.getElementById('themeSelector').value
     };
@@ -62,6 +64,8 @@ function appliquerPrefs() {
     if (prefs.mode) document.getElementById('modeSelector').value = prefs.mode;
     if (typeof prefs.showDisks === 'boolean') document.getElementById('showDisks').checked = prefs.showDisks;
     if (typeof prefs.showCpu === 'boolean') document.getElementById('showCpu').checked = prefs.showCpu;
+    if (typeof prefs.showAnalyse === 'boolean') document.getElementById('showAnalyse').checked = prefs.showAnalyse;
+    if (Object.hasOwn(PERIODES, prefs.periode)) choisirPeriode(prefs.periode);
     document.getElementById('keepTheme').checked = !!prefs.keepTheme;
     return prefs;
 }
@@ -181,7 +185,7 @@ function closeHelp() {
     document.getElementById('helpModal').classList.remove('active');
 }
 
-// Seuils, alertes ou couleurs différents de ceux enregistrés sur le NAS ?
+// Seuils, alertes, couleurs ou début d'analyse différents de ceux enregistrés sur le NAS ?
 function reglagesNASModifies() {
     // Réglages du NAS non chargés (NAS injoignable) : seul l'affichage peut être modifié
     if (etatNAS === null) return false;
@@ -204,19 +208,25 @@ function majEtatEnregistrement() {
     if (etatNAS === null) {
         aide = 'Réglages du NAS non chargés (NAS injoignable) : seul l\'affichage peut être modifié.';
     } else if (!motDePasseDefini) {
-        aide = 'Aucun mot de passe défini sur le NAS : les seuils, les alertes et les couleurs '
-             + 'ne peuvent pas être modifiés. Sur le NAS : sudo python3 config.py --mot-de-passe';
+        aide = 'Aucun mot de passe défini sur le NAS : les seuils, les alertes, les couleurs et le '
+             + 'début de l\'analyse ne peuvent pas être modifiés. Sur le NAS : sudo python3 config.py --mot-de-passe';
     } else if (manquant) {
         aide = 'Mot de passe obligatoire pour enregistrer ces modifications sur le NAS.';
     } else if (modifie && !saisi) {
         aide = 'Mot de passe déjà saisi sur cette page.';
     } else {
-        aide = 'Nécessaire pour modifier les seuils, les alertes et les couleurs (enregistrés sur le NAS).';
+        aide = 'Nécessaire pour modifier les seuils, les alertes, les couleurs et le début de l\'analyse '
+             + '(enregistrés sur le NAS).';
     }
     document.getElementById('passwordHint').textContent = aide;
 }
 
 async function applySettings() {
+    // Date incomplète : le navigateur la rend comme vide, ce qui effacerait le réglage
+    if (!document.getElementById('debutAnalyse').checkValidity()) {
+        afficherMessage('Début de l\'analyse : date incomplète ou invalide.', 'erreur');
+        return;
+    }
     // Affichage : appliqué tout de suite, dans ce navigateur uniquement.
     updateModeUI();
     tempColor = document.getElementById('tempColor').value;
@@ -230,7 +240,7 @@ async function applySettings() {
         return;
     }
 
-    // Réglages partagés (seuils, alertes, couleurs) : enregistrés sur le NAS, mot de passe obligatoire
+    // Réglages partagés (seuils, alertes, couleurs, analyse) : enregistrés sur le NAS, mot de passe obligatoire
     const champ = document.getElementById('settingsPassword');
     if (champ.value) motDePasse = champ.value;
     if (!motDePasse || !motDePasseDefini) {
@@ -273,6 +283,9 @@ function updateModeUI() {
         });
         document.getElementById('bottomRow').style.display = 'grid';
 
+        // Analyse
+        document.body.classList.toggle('sans-analyse', !document.getElementById('showAnalyse').checked);
+
         // Disques
         document.getElementById('disksBlock').style.display =
             document.getElementById('showDisks').checked ? 'flex' : 'none';
@@ -307,7 +320,8 @@ function lireReglagesFormulaire() {
             gpu:   { enabled: coche('alertGpu'),   threshold: entier('alertGpuThreshold') }
         },
         // Le sélecteur de couleur renvoie des minuscules, le NAS des majuscules
-        couleurs: { temperature: tempColor.toUpperCase(), humidity: humColor.toUpperCase() }
+        couleurs: { temperature: tempColor.toUpperCase(), humidity: humColor.toUpperCase() },
+        analyse: { debut: document.getElementById('debutAnalyse').value }
     };
 }
 
@@ -341,6 +355,7 @@ function remplirFormulaire(data) {
         document.getElementById('humColor').value = humColor;
         document.getElementById('humColorText').value = humColor.toUpperCase();
     }
+    if (data.analyse) document.getElementById('debutAnalyse').value = data.analyse.debut;
     if (typeof data.mot_de_passe_defini === 'boolean') motDePasseDefini = data.mot_de_passe_defini;
     applyColors();
     // Référence pour savoir si l'utilisateur a modifié les réglages du NAS
@@ -367,6 +382,8 @@ async function saveConfig() {
         }
         remplirFormulaire(data);
         updateSysteme();   // recolore les valeurs selon les nouveaux seuils
+        updateAnalyse();   // seuils et début de l'analyse
+        updateCourbe();
         return { ok: true };
     } catch (e) {
         return { ok: false, code: 0, message: 'Le NAS est injoignable.' };
@@ -532,62 +549,187 @@ function afficherEtatMesures(etat) {
     if (ancienEtat !== mesuresAJour) appliquerCouleursGraphique();
 }
 
+function formaterNombre(v) {
+    return v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+// "30min" : dernières mesures brutes ; "24h" et "7j" : moyennes calculées par le NAS
+const PERIODES = {
+    '30min': { etiquette: t => t.split(' ')[1], precision: '' },
+    '24h':   { etiquette: t => t.slice(11, 16), precision: ' (moyenne sur 10 min)' },
+    '7j':    { etiquette: t => `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 13)} h`,
+               precision: ' (moyenne sur 1 h)' }
+};
+let periode = '30min';
+let periodeAffichee = null;
+
+function choisirPeriode(p) {
+    periode = p;
+    document.querySelectorAll('#periodes button').forEach(b => {
+        b.setAttribute('aria-pressed', String(b.dataset.periode === p));
+    });
+}
+
 async function updateData() {
-    let res = await fetch('/api');
-    let etat = await res.json();
-    let data = etat.mesures;
+    const res = await fetch('/api');
+    const etat = await res.json();
+    const data = etat.mesures;
     afficherEtatMesures(etat);
-    if (data.length > 0) {
-        let last = data[data.length - 1];
-        document.getElementById('temp').innerText = last.temp + ' °C';
-        document.getElementById('hum').innerText = last.hum + ' %';
+    if (data.length === 0) return;
+    const last = data[data.length - 1];
+    document.getElementById('temp').innerText = formaterNombre(last.temp) + ' °C';
+    document.getElementById('hum').innerText = formaterNombre(last.hum) + ' %';
+    if (periode === '30min') dessinerCourbes(data);
+}
 
-        horodatages = data.map(d => d.time);
-        let labels = data.map(d => d.time.split(' ')[1]);
-        let temps = data.map(d => parseFloat(d.temp));
-        let hums = data.map(d => parseFloat(d.hum));
+async function updateCourbe() {
+    if (periode === '30min') return;      // tracée par updateData
+    const demandee = periode;
+    let points = [];
+    try {
+        const res = await fetch('/api/courbe/' + demandee);
+        if (!res.ok) throw new Error('Erreur ' + res.status);
+        points = await res.json();
+    } catch (e) {
+        console.error('Erreur courbes :', e);
+        if (periodeAffichee === demandee) return;   // on garde les courbes déjà affichées
+    }
+    if (demandee === periode) dessinerCourbes(points);   // sinon, période changée entre-temps
+}
 
-        if (chart) {
-            chart.data.labels = labels;
-            chart.data.datasets[0].data = temps;
-            chart.data.datasets[1].data = hums;
-            chart.update();
-        } else {
-            const fg = couleurTexte();
-            let ctx = document.getElementById('myChart').getContext('2d');
-            chart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: [
-                        { label: 'Température (°C)', data: temps, borderColor: mesuresAJour ? tempColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y',  tension: 0.3, pointRadius: 2 },
-                        { label: 'Humidité (%)',     data: hums,  borderColor: mesuresAJour ? humColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y1', tension: 0.3, pointRadius: 2 }
-                    ]
+function dessinerCourbes(data) {
+    periodeAffichee = periode;
+    const { etiquette, precision } = PERIODES[periode];
+    horodatages = data.map(d => formaterHorodatage(d.time) + precision);
+    const labels = data.map(d => etiquette(d.time));
+    const temps = data.map(d => d.temp);
+    const hums = data.map(d => d.hum);
+    const rayon = periode === '30min' ? 2 : 1;
+
+    if (chart) {
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = temps;
+        chart.data.datasets[1].data = hums;
+        chart.data.datasets.forEach(d => { d.pointRadius = rayon; });
+        chart.update();
+    } else {
+        const fg = couleurTexte();
+        let ctx = document.getElementById('myChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'Température (°C)', data: temps, borderColor: mesuresAJour ? tempColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y',  tension: 0.3, pointRadius: rayon },
+                    { label: 'Humidité (%)',     data: hums,  borderColor: mesuresAJour ? humColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y1', tension: 0.3, pointRadius: rayon }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 } } },
+                    tooltip: { callbacks: {
+                        title: items => items.length ? horodatages[items[0].dataIndex] : ''
+                    } }
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: {
-                        legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 } } },
-                        tooltip: { callbacks: {
-                            title: items => items.length ? formaterHorodatage(horodatages[items[0].dataIndex]) : ''
-                        } }
-                    },
-                    scales: {
-                        y:  { type: 'linear', display: true, position: 'left',  suggestedMin: 15, suggestedMax: 35,
-                              title: { display: true, text: 'Temp (°C)', color: fg, font: { size: 10 } },
-                              ticks: { color: fg, font: { size: 10 } } },
-                        y1: { type: 'linear', display: true, position: 'right', suggestedMin: 20, suggestedMax: 80,
-                              title: { display: true, text: 'Hum (%)', color: fg, font: { size: 10 } },
-                              grid: { drawOnChartArea: false },
-                              ticks: { color: fg, font: { size: 10 } } },
-                        x:  { ticks: { color: fg, maxRotation: 45, font: { size: 9 } } }
-                    }
+                scales: {
+                    y:  { type: 'linear', display: true, position: 'left',  suggestedMin: 15, suggestedMax: 35,
+                          title: { display: true, text: 'Temp (°C)', color: fg, font: { size: 10 } },
+                          ticks: { color: fg, font: { size: 10 } } },
+                    y1: { type: 'linear', display: true, position: 'right', suggestedMin: 20, suggestedMax: 80,
+                          title: { display: true, text: 'Hum (%)', color: fg, font: { size: 10 } },
+                          grid: { drawOnChartArea: false },
+                          ticks: { color: fg, font: { size: 10 } } },
+                    x:  { ticks: { color: fg, maxRotation: 45, font: { size: 9 } } }
                 }
-            });
+            }
+        });
+    }
+}
+
+// ============================================================
+// ANALYSE (calculée par le NAS à partir du CSV)
+// ============================================================
+function formaterDureePrecise(s) {      // \u00a0 : espace insécable
+    const min = Math.max(1, Math.round(s / 60));
+    if (min < 60) return min + '\u00a0min';
+    const h = Math.floor(min / 60);
+    if (h < 24) return h + '\u00a0h' + (min % 60 ? '\u00a0' + String(min % 60).padStart(2, '0') : '');
+    return Math.floor(h / 24) + '\u00a0j' + (h % 24 ? '\u00a0' + (h % 24) + '\u00a0h' : '');
+}
+
+function renderStats(stats) {
+    const periodes = [['24h', '24 h'], ['7j', '7 jours']];
+    const lignes = [];
+    const partielles = [];
+    for (const [cle, nom] of periodes) {
+        const s = stats[cle];
+        for (const [grandeur, titre, unite] of [['temp', 'Temp.', '°C'], ['hum', 'Hum.', '%']]) {
+            const tr = creer('tr');
+            const th = creer('th', '', `${titre} ${nom} (${unite})`);
+            th.scope = 'row';
+            tr.append(th, ...['min', 'moy', 'max'].map(
+                v => creer('td', '', s ? formaterNombre(s[grandeur][v]) : '--')));
+            lignes.push(tr);
+        }
+        // Période pas encore remplie (ou coupures) : on dit ce que les chiffres couvrent
+        if (s && s.couverture < 0.95 * s.duree) {
+            partielles.push(`${formaterDureePrecise(s.couverture)} sur ${nom}`);
         }
     }
+    document.getElementById('statsLignes').replaceChildren(...lignes);
+    const note = document.getElementById('statsNote');
+    note.hidden = partielles.length === 0;
+    note.textContent = 'Mesures disponibles : ' + partielles.join(', ') + '.';
+}
+
+function renderTendance(t) {
+    const zone = document.getElementById('tendance');
+    if (!t) {
+        zone.textContent = 'Pas assez de mesures pour comparer avec hier.';
+        return;
+    }
+    // En dessous de ces écarts, la différence se confond avec la précision du capteur
+    const decrire = (ecart, stable, unite) => Math.abs(ecart) < stable ? 'stable'
+        : (ecart > 0 ? '+' : '−') + formaterNombre(Math.abs(ecart)) + ' ' + unite;
+    zone.textContent = `Par rapport à hier, même heure : température ${decrire(t.temp, 0.3, '°C')}, `
+        + `humidité ${decrire(t.hum, 2, 'points')}.`;
+}
+
+function renderEvenements(evenements) {
+    const liste = document.getElementById('evenements');
+    if (evenements.length === 0) {
+        liste.replaceChildren(creer('li', '', 'Aucun événement sur les 30 derniers jours.'));
+        return;
+    }
+    liste.replaceChildren(...evenements.map(e => {
+        const li = creer('li', e.en_cours ? 'en-cours' : '');
+        const duree = (e.en_cours ? 'depuis ' : 'pendant ') + formaterDureePrecise(e.duree);
+        let texte;
+        if (e.type === 'coupure') {
+            texte = `🔌 Aucune mesure ${duree}`;
+        } else {
+            const [nom, unite] = e.type === 'temp' ? ['🌡️ Température', '°C'] : ['💧 Humidité', '%'];
+            texte = `${nom} > ${e.seuil.toLocaleString('fr-FR')} ${unite} ${duree}, `
+                  + `max ${formaterNombre(e.pic)} ${unite}`;
+        }
+        li.append(creer('span', 'quand', formaterHorodatage(e.debut, ' à ').slice(0, -3)
+                        + (e.en_cours ? ' (en cours)' : '')), texte);
+        return li;
+    }));
+}
+
+async function updateAnalyse() {
+    try {
+        const res = await fetch('/api/analyse');
+        if (!res.ok) throw new Error('Erreur ' + res.status);
+        const a = await res.json();
+        renderStats(a.stats);
+        renderTendance(a.tendance);
+        renderEvenements(a.evenements);
+    } catch (e) { console.error('Erreur analyse :', e); }
 }
 
 // ============================================================
@@ -609,6 +751,14 @@ document.getElementById('closeSettings').addEventListener('click', closeSettings
 document.getElementById('applySettings').addEventListener('click', applySettings);
 document.getElementById('openHelp').addEventListener('click', openHelp);
 document.getElementById('closeHelp').addEventListener('click', closeHelp);
+document.getElementById('periodes').addEventListener('click', (e) => {
+    const bouton = e.target.closest('button');
+    if (!bouton) return;
+    choisirPeriode(bouton.dataset.periode);
+    enregistrerPrefs();
+    if (periode === '30min') updateData();
+    else updateCourbe();
+});
 // Toute modification dans les paramètres met à jour l'état du bouton
 const modaleParametres = document.getElementById('settingsModal');
 modaleParametres.addEventListener('input', majEtatEnregistrement);
@@ -635,6 +785,10 @@ loadConfig().then(updateSysteme);
 setInterval(updateSysteme, 60000);
 updateData();
 setInterval(updateData, 5000);
+updateCourbe();
+setInterval(updateCourbe, 60000);
+updateAnalyse();
+setInterval(updateAnalyse, 60000);
 
 // Forcer un resize après le premier rendu (laisse le temps au layout de se stabiliser)
 setTimeout(() => { if (chart) chart.resize(); }, 500);

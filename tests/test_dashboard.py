@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "nas"))
@@ -41,7 +42,6 @@ class TestEtatMesures(unittest.TestCase):
     MESURES = [{"time": "2026-11-27 14:16:05", "temp": 17.1, "hum": 57.8}]
 
     def etat(self, maintenant):
-        from datetime import datetime
         return dashboard.etat_mesures(self.MESURES, datetime.fromisoformat(maintenant))
 
     def test_a_jour(self):
@@ -109,6 +109,34 @@ class TestApi(unittest.TestCase):
         self.assertEqual(mesures[-1], {"time": "2026-11-12 10:39:00", "temp": 22.9, "hum": 59.0})
         self.assertFalse(data["a_jour"])   # mesures de test anciennes
         self.assertGreater(data["age"], 0)
+
+    def test_courbe(self):
+        maintenant = datetime(2026, 11, 12, 10, 39, 30).timestamp()
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            points = self.client.get("/api/courbe/24h").get_json()
+            self.assertEqual([p["time"][11:16] for p in points],
+                             ["10:00", "10:10", "10:20", "10:30"])
+        self.assertEqual(self.client.get("/api/courbe/1an").status_code, 404)
+
+    def test_analyse_et_debut(self):
+        maintenant = datetime(2026, 11, 12, 10, 39, 30).timestamp()
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            stats = self.client.get("/api/analyse").get_json()["stats"]["24h"]
+            self.assertEqual(stats["couverture"], 40 * 60)
+            r = self.post({"analyse": {"debut": "2026-11-12T10:30"}}, auth("secret123"))
+            self.assertEqual(r.status_code, 200)
+            stats = self.client.get("/api/analyse").get_json()["stats"]["24h"]
+            self.assertEqual(stats["couverture"], 10 * 60)
+
+    def test_analyse_relit_le_csv_modifie(self):
+        chemin = os.path.join(self.dossier.name, "climat.csv")
+        h = dashboard.Historique()
+        self.assertEqual(len(h.lire(chemin)), 40)
+        with open(chemin, "a") as f:
+            f.write("2026-11-12 10:40:00,22.0,50.0\n")
+        self.assertEqual(len(h.lire(chemin)), 41)
+        os.remove(chemin)
+        self.assertEqual(h.lire(chemin), [])
 
     def test_get_config_sans_secret(self):
         data = self.client.get("/api/config").get_json()

@@ -1,7 +1,7 @@
 # 💧 PloufNAS
 
 > [!NOTE]
-> ✅ **Version 1.4.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, disque disparu), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
+> ✅ **Version 1.5.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, disque disparu), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
 >
 > PloufNAS surveille votre NAS ; il ne remplace pas une **sauvegarde** de vos données. La détection du GPU n’est pas encore disponible.
 

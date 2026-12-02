@@ -22,7 +22,7 @@ import analyse
 import config
 import systeme
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 NB_POINTS = 30          # nombre de mesures renvoyées par /api (30 min à 1 mesure/min)
 # Au-delà, la page signale que les mesures ne sont plus à jour (1 ligne par minute dans le CSV)
 DELAI_MESURES_A_JOUR = 5 * 60   # secondes

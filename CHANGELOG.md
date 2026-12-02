@@ -12,6 +12,11 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
   avec LCD et bouton en facade + capteurs int/ext ?
 
+## [1.5.0] - 2026-12-02
+
+> **Mise à jour :** procédure courante du README. Le nouveau fichier `analyse.py` doit être
+> copié avec les autres scripts, sinon le dashboard ne démarre pas.
+
 ### Ajouté
 - Dashboard : période du graphique au choix, 30 min, 24 h ou 7 jours (moyennes par 10 min ou
   par heure, coupures visibles)
@@ -20,10 +25,10 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   coupures de plus de 15 min, les 10 derniers au survol de l'icône) en mode complet, à droite
   du graphique réduit ; peuvent être masquées
 - Paramètres : date avant laquelle les mesures sont ignorées par l'analyse (`analyse.debut`)
-- Nouveau fichier `analyse.py`, à copier avec les autres scripts
 
 ### Modifié
 - README : les scripts se copient avec `nas/*.py`, pour ne pas en oublier
+- README : capture de l'interface avancée à jour
 - Dashboard : virgule décimale dans les valeurs affichées
 
 ## [1.4.0] - 2026-12-02
@@ -320,7 +325,8 @@ de démonstration pour le CPU et les disques.
 - Services systemd pour le démarrage automatique
 - Documentation initiale (README)
 
-[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.4.0...HEAD
+[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/mrklm/PloufNAS/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mrklm/PloufNAS/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/mrklm/PloufNAS/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mrklm/PloufNAS/compare/v1.1.0...v1.2.0

@@ -15,10 +15,10 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Dashboard : période du graphique au choix, 30 min, 24 h ou 7 jours (moyennes par 10 min ou
   par heure, coupures visibles)
-- Dashboard : analyse des mesures en mode complet, à droite du graphique réduit à un tiers :
-  min / moyenne / max sur 24 h et 7 jours, comparaison avec la veille à la même heure,
-  3 derniers événements (seuils dépassés, coupures de plus de 15 min), les 10 derniers au
-  survol de l'icône ; peut être masquée
+- Dashboard : cartes « Statistiques » (moyenne, min et max sur la période du graphique, écart
+  avec la veille à la même heure) et « Événements récents » (3 derniers seuils dépassés ou
+  coupures de plus de 15 min, les 10 derniers au survol de l'icône) en mode complet, à droite
+  du graphique réduit ; peuvent être masquées
 - Paramètres : date avant laquelle les mesures sont ignorées par l'analyse (`analyse.debut`)
 - Nouveau fichier `analyse.py`, à copier avec les autres scripts
 

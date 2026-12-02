@@ -81,64 +81,67 @@ body {
 }
 .periodes button[aria-pressed="true"] { background: var(--fg); color: var(--panel); font-weight: bold; }
 
-/* Analyse : mode complet uniquement */
-.analyse { display: none; }
-.analyse h2 { margin: 0 0 4px; font-size: 0.95em; }
-.analyse table { border-collapse: collapse; width: 100%; }
-.analyse th, .analyse td { padding: 2px 4px; text-align: right; white-space: nowrap; }
-.analyse tbody th { text-align: left; font-weight: normal; }
-.analyse tbody tr + tr { border-top: 1px solid var(--bg); }
-.analyse p { margin: 0; }
-.titre-icone { display: flex; align-items: center; gap: 8px; height: 43px; margin-bottom: 4px; }
-.titre-icone h2 { margin: 0; }
-.titre-icone img { display: block; width: 43px; height: 43px; }
-/* Détail (mesures disponibles, 10 derniers événements) au survol de l'icône (ou au toucher, ou au clavier).
+/* Cartes Statistiques et Événements : même présentation centrée que les disques et le CPU */
+.carte {
+    display: none;                 /* mode complet uniquement */
+    position: relative;
+    background-color: var(--panel); padding: 12px; border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center;
+}
+.carte .name { font-weight: bold; font-size: 0.95em; margin: 4px 0 0; color: var(--accent); }
+.carte .sous-titre { font-size: 0.85em; opacity: 0.8; }
+
+.stats { display: flex; justify-content: center; margin-top: 12px; }
+.stats > div { flex: 0 1 150px; padding: 0 8px; }
+.stats > div + div { border-left: 1px solid var(--bg); }
+.stats .moyenne { font-size: 1.7em; font-weight: bold; margin: 2px 0; white-space: nowrap; }
+.stats .detail { font-size: 0.9em; opacity: 0.85; line-height: 1.5; }
+
+.evenements { margin: 10px 0 0; padding: 0; list-style: none; }
+.evenements li + li { margin-top: 8px; }
+.evenements .detail { font-size: 0.9em; opacity: 0.85; }
+.evenements .en-cours {
+    background: #B00020; color: #FFFFFF; font-size: 0.8em; font-weight: bold;
+    padding: 1px 6px; border-radius: 3px; margin-left: 6px;
+}
+
+/* Détail au survol de l'icône (ou au toucher, ou au clavier).
    La bulle touche l'icône : le curseur peut y entrer sans la refermer. */
+.icone-bulle { width: 43px; margin: 0 auto; }
 .icone-bulle button { display: block; padding: 0; border: none; background: none; cursor: help; }
+.icone-bulle img { display: block; width: 43px; height: 43px; }
 .bulle {
-    display: none; position: absolute; top: 43px; left: 0; right: 0; z-index: 10;
+    display: none; position: absolute; top: 55px; left: 10px; right: 10px; z-index: 10;
     padding: 10px; border-radius: 6px; border: 1px solid var(--fg);
     background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,0.35);
 }
+.bulle .evenements { margin: 0; }
+#statsNote div + div { margin-top: 6px; }
 .icone-bulle:hover .bulle, .icone-bulle:focus-within .bulle { display: block; }
-.analyse table + h2 { margin-top: 8px; }
-.analyse ul { margin: 0; padding: 0; list-style: none; }
-.analyse li { margin-bottom: 5px; line-height: 1.3; }
-.analyse li .quand { display: block; font-size: 0.85em; opacity: 0.8; }
-.analyse li.en-cours { border-left: 3px solid #D93025; padding-left: 6px; font-weight: bold; }
 
 /* ============================================= */
-/* MODE COMPLET : grille fixe 4 colonnes         */
+/* MODE COMPLET : rangée du haut en 3 cartes     */
 /* ============================================= */
+body.mode-full .top-row {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+    gap: 10px;
+    margin-bottom: 10px;
+}
+body.mode-full .carte { display: block; }
 body.mode-full .ambiance {
     display: grid;
-    grid-template-columns: 80px 140px minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: 110px minmax(0, 1fr);
     gap: 15px;
-    align-items: center;
-    padding: 10px 15px;
+    margin-bottom: 0;
 }
-body.mode-full .ambiance .nas-icon { grid-column: 1; }
-body.mode-full .ambiance .nas-icon img { max-width: 80px; width: 100%; height: auto; }
-body.mode-full .ambiance .values {
-    grid-column: 2;
-    flex-direction: column;
-    gap: 5px;
-}
+body.mode-full .ambiance .values { flex-direction: column; gap: 5px; margin-top: 8px; }
 body.mode-full .ambiance .values .value { padding: 6px 10px; font-size: 1em; width: 100%; text-align: center; }
-body.mode-full .ambiance .courbes { grid-column: 3; }
 body.mode-full .ambiance .chart { height: 190px; }
-body.mode-full .analyse { display: flex; gap: 20px; align-self: start; grid-column: 4; }
-body.mode-full .analyse-partie { flex: 1 1 0; min-width: 0; position: relative; }
 /* Analyse masquée dans les paramètres : le graphique reprend toute la largeur */
-body.mode-full.sans-analyse .analyse { display: none; }
-body.mode-full.sans-analyse .ambiance .courbes { grid-column: 3 / -1; }
+body.mode-full.sans-analyse .top-row { grid-template-columns: minmax(0, 1fr); }
+body.mode-full.sans-analyse .carte { display: none; }
 body.mode-full.sans-analyse .ambiance .chart { height: 160px; }
-
-/* Fenêtre moyenne : l'analyse passe sous le graphique */
-@media (max-width: 1100px) {
-    body.mode-full .ambiance .courbes { grid-column: 3 / -1; }
-    body.mode-full .analyse { grid-column: 1 / -1; align-self: auto; }
-}
 
 /* ============================================= */
 /* BLOC DISQUES + CPU : grille fixe 2 colonnes   */
@@ -183,10 +186,12 @@ body.mode-full.sans-analyse .ambiance .chart { height: 160px; }
 /* En mode COMPLET : disques à gauche + CPU à droite sur la même ligne */
 body.mode-full .bottom-row {
     display: grid;
-    grid-template-columns: 1fr 200px;
+    /* même découpage que la rangée du haut : la carte du CPU est sous celle des événements */
+    grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
     gap: 10px;
     align-items: stretch;
 }
+body.mode-full .disks { grid-column: span 2; }
 body.mode-full .disks { margin-bottom: 0; }
 body.mode-full .system { margin-bottom: 0; }
 
@@ -270,21 +275,19 @@ body.mode-full .system { margin-bottom: 0; }
 .modal.aide a { color: var(--accent); }
 
 /* ============================================= */
-/* RESPONSIVE (mobile)                           */
+/* RESPONSIVE (fenêtre moyenne, puis mobile)     */
 /* ============================================= */
+@media (max-width: 1100px) {
+    body.mode-full .top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    body.mode-full .ambiance { grid-column: 1 / -1; }
+    body.mode-full .bottom-row { grid-template-columns: minmax(0, 1fr) 200px; }
+    body.mode-full .disks { grid-column: auto; }
+}
 @media (max-width: 600px) {
     body { min-width: auto; }
-    body.mode-full .ambiance {
-        grid-template-columns: 1fr;
-        text-align: center;
-    }
-    body.mode-full .ambiance .nas-icon,
-    body.mode-full .ambiance .values,
-    body.mode-full .ambiance .courbes,
-    body.mode-full.sans-analyse .ambiance .courbes,
-    body.mode-full .analyse { grid-column: 1; }
-    body.mode-full .analyse { flex-direction: column; text-align: left; }
-    body.mode-full .bottom-row { grid-template-columns: 1fr; }
+    body.mode-full .top-row,
+    body.mode-full .ambiance,
+    body.mode-full .bottom-row { grid-template-columns: minmax(0, 1fr); }
     .modal { min-width: auto; width: 95%; font-size: 0.85em; }
 }
 

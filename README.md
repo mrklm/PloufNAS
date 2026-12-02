@@ -407,8 +407,7 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 
 **Analyse** (mode complet, calculée à partir de `climat.csv`) :
 
-- **Statistiques** : minimum, moyenne et maximum sur 24 h et 7 jours. Placez le curseur sur l'icône (ou touchez-la) pour voir la durée réellement mesurée, si la période n'est pas entièrement couverte.
-- **Tendance** : moyenne de la dernière heure, comparée à la même heure la veille. « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité.
+- **Statistiques** : moyenne, minimum et maximum sur la période choisie pour le graphique, et écart « depuis hier » (moyenne de la dernière heure, comparée à la même heure la veille). « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité. Placez le curseur sur l'icône (ou touchez-la) pour voir la durée réellement mesurée.
 - **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
 
 Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.

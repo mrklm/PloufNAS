@@ -19,14 +19,17 @@
         </div>
     </div>
 
-    <!-- Bloc ambiance -->
+    <!-- Rangée du haut : ambiance + statistiques + événements -->
+    <div class="top-row">
     <div class="ambiance">
-        <div class="nas-icon">
-            <img src="static/img/NAS.png" alt="NAS">
-        </div>
-        <div class="values">
-            <div class="value" id="temp">-- °C</div>
-            <div class="value" id="hum">-- %</div>
+        <div class="actuel">
+            <div class="nas-icon">
+                <img src="static/img/NAS.png" alt="NAS">
+            </div>
+            <div class="values">
+                <div class="value" id="temp">-- °C</div>
+                <div class="value" id="hum">-- %</div>
+            </div>
         </div>
         <div class="courbes">
             <p class="etat-mesures" id="etatMesures" role="status" hidden></p>
@@ -39,43 +42,34 @@
                 <canvas id="myChart"></canvas>
             </div>
         </div>
-        <div class="analyse" id="analyseBlock">
-            <div class="analyse-partie">
-                <div class="titre-icone">
-                    <div class="icone-bulle">
-                        <button type="button" aria-label="Voir la durée des mesures disponibles"
-                                aria-describedby="statsNote">
-                            <img src="static/img/stat.png" alt="">
-                        </button>
-                        <div class="bulle" id="statsNote" role="tooltip"></div>
-                    </div>
-                    <h2>Statistiques</h2>
-                </div>
-                <table>
-                    <thead>
-                        <tr><td></td><th scope="col">Min</th><th scope="col">Moy.</th><th scope="col">Max</th></tr>
-                    </thead>
-                    <tbody id="statsLignes"></tbody>
-                </table>
-                <h2>Tendance</h2>
-                <p id="tendance">--</p>
-            </div>
-            <div class="analyse-partie">
-                <div class="titre-icone">
-                    <div class="icone-bulle">
-                        <button type="button" aria-label="Voir les 10 derniers événements"
-                                aria-describedby="bulleEvenements">
-                            <img src="static/img/evenement.png" alt="">
-                        </button>
-                        <div class="bulle" id="bulleEvenements" role="tooltip">
-                            <ul id="evenementsTous"></ul>
-                        </div>
-                    </div>
-                    <h2>Événements récents</h2>
-                </div>
-                <ul id="evenements"></ul>
+    </div>
+
+    <div class="carte">
+        <div class="icone-bulle">
+            <button type="button" aria-label="Voir le détail des statistiques"
+                    aria-describedby="statsNote">
+                <img src="static/img/stat.png" alt="">
+            </button>
+            <div class="bulle" id="statsNote" role="tooltip"></div>
+        </div>
+        <h2 class="name">Statistiques</h2>
+        <div class="sous-titre" id="statsPeriode"></div>
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="carte">
+        <div class="icone-bulle">
+            <button type="button" aria-label="Voir les 10 derniers événements"
+                    aria-describedby="evenementsTous">
+                <img src="static/img/evenement.png" alt="">
+            </button>
+            <div class="bulle" role="tooltip">
+                <ul class="evenements" id="evenementsTous"></ul>
             </div>
         </div>
+        <h2 class="name">Événements récents</h2>
+        <ul class="evenements" id="evenements"></ul>
+    </div>
     </div>
 
     <!-- Rangée du bas : disques + CPU/GPU -->
@@ -287,12 +281,14 @@
                         (un point toutes les 10 min) ou 7 jours (un point par heure).</li>
                     <li>Mode complet : affiche aussi les disques et le processeur. Survolez-les pour
                         voir le détail (modèle, état SMART, heures de fonctionnement…).</li>
-                    <li>Analyse (mode complet) : minimum, moyenne et maximum ; écart entre la
-                        dernière heure et la même heure la veille ; durée réellement mesurée au
-                        survol de l'icône des statistiques ; 3 derniers événements des
-                        30 derniers jours (placez le curseur sur l'icône, ou touchez-la, pour voir
-                        les 10 derniers). Les dépassements sont recherchés avec les seuils
-                        actuels, et une coupure est signalée après 15 minutes sans mesure.</li>
+                    <li>Statistiques (mode complet) : moyenne, minimum et maximum sur la période choisie
+                        pour le graphique, et écart entre la dernière heure et la même heure la
+                        veille.</li>
+                    <li>Événements récents (mode complet) : les 3 derniers des 30 derniers jours.
+                        Les dépassements sont recherchés avec les seuils actuels, et une coupure
+                        est signalée après 15 minutes sans mesure.</li>
+                    <li>Placez le curseur sur l'icône d'une de ces deux cartes (ou touchez-la) pour
+                        voir la durée réellement mesurée ou les 10 derniers événements.</li>
                     <li>💤 : disque en veille, dernière valeur connue (PloufNAS ne le réveille jamais).
                         ⚠️ absent : disque introuvable.</li>
                     <li>Valeur sur fond rouge : au-dessus du seuil d'alerte.</li>

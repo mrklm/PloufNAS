@@ -555,19 +555,21 @@ function formaterNombre(v) {
 
 // "30min" : dernières mesures brutes ; "24h" et "7j" : moyennes calculées par le NAS
 const PERIODES = {
-    '30min': { etiquette: t => t.split(' ')[1], precision: '' },
-    '24h':   { etiquette: t => t.slice(11, 16), precision: ' (moyenne sur 10 min)' },
-    '7j':    { etiquette: t => `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 13)} h`,
+    '30min': { nom: '30 min', etiquette: t => t.split(' ')[1], precision: '' },
+    '24h':   { nom: '24 h', etiquette: t => t.slice(11, 16), precision: ' (moyenne sur 10 min)' },
+    '7j':    { nom: '7 jours', etiquette: t => `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 13)} h`,
                precision: ' (moyenne sur 1 h)' }
 };
 let periode = '30min';
 let periodeAffichee = null;
+let analyse = null;                  // dernière analyse reçue du NAS
 
 function choisirPeriode(p) {
     periode = p;
     document.querySelectorAll('#periodes button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.periode === p));
     });
+    if (analyse) renderStats();      // les statistiques suivent la période du graphique
 }
 
 async function updateData() {
@@ -660,78 +662,76 @@ function formaterDureePrecise(s) {      // \u00a0 : espace insécable
     return Math.floor(h / 24) + '\u00a0j' + (h % 24 ? '\u00a0' + (h % 24) + '\u00a0h' : '');
 }
 
-function renderStats(stats) {
-    const periodes = [['24h', '24 h'], ['7j', '7 jours']];
-    const lignes = [];
-    const partielles = [];
-    for (const [cle, nom] of periodes) {
-        const s = stats[cle];
-        for (const [grandeur, titre, unite] of [['temp', 'Temp.', '°C'], ['hum', 'Hum.', '%']]) {
-            const tr = creer('tr');
-            const th = creer('th', '', `${titre} ${nom} (${unite})`);
-            th.scope = 'row';
-            tr.append(th, ...['min', 'moy', 'max'].map(
-                v => creer('td', '', s ? formaterNombre(s[grandeur][v]) : '--')));
-            lignes.push(tr);
-        }
-        // Période pas encore remplie (ou coupures) : on dit ce que les chiffres couvrent
-        if (!s || s.couverture < 0.95 * s.duree) {
-            partielles.push(`${s ? formaterDureePrecise(s.couverture) : 'aucune'} sur ${nom}`);
-        }
-    }
-    document.getElementById('statsLignes').replaceChildren(...lignes);
-    document.getElementById('statsNote').textContent = partielles.length
-        ? 'Mesures disponibles : ' + partielles.join(', ') + '.'
-        : 'Mesures complètes sur 24 h et 7 jours.';
+// En dessous de ces écarts (« stable »), la différence se confond avec la précision du capteur
+const GRANDEURS = [
+    { cle: 'temp', nom: '🌡️ Température', unite: '°C', uniteEcart: '°C', stable: 0.3 },
+    { cle: 'hum',  nom: '💧 Humidité',    unite: '%',  uniteEcart: 'points', stable: 2 }
+];
+
+function decrireTendance(ecart, g) {
+    if (Math.abs(ecart) < g.stable) return 'stable depuis hier';
+    return `${ecart > 0 ? '▲ +' : '▼ −'}${formaterNombre(Math.abs(ecart))}\u00a0${g.uniteEcart} depuis hier`;
 }
 
-function renderTendance(t) {
-    const zone = document.getElementById('tendance');
-    if (!t) {
-        zone.textContent = 'Pas assez de mesures pour comparer avec hier.';
-        return;
-    }
-    // En dessous de ces écarts, la différence se confond avec la précision du capteur
-    const decrire = (ecart, stable, unite) => Math.abs(ecart) < stable ? 'stable'
-        : (ecart > 0 ? '+' : '−') + formaterNombre(Math.abs(ecart)) + ' ' + unite;
-    zone.textContent = `Par rapport à hier, même heure : température ${decrire(t.temp, 0.3, '°C')}, `
-        + `humidité ${decrire(t.hum, 2, 'points')}.`;
+function renderStats() {
+    const s = analyse.stats[periode];
+    const nom = PERIODES[periode].nom;
+    document.getElementById('statsPeriode').textContent = 'Moyennes sur ' + nom;
+    document.getElementById('stats').replaceChildren(...GRANDEURS.map(g => {
+        const bloc = creer('div');
+        bloc.append(creer('div', '', g.nom),
+                    creer('div', 'moyenne', (s ? formaterNombre(s[g.cle].moy) : '--') + '\u00a0' + g.unite));
+        if (s) bloc.append(creer('div', 'detail',
+            `de ${formaterNombre(s[g.cle].min)} à ${formaterNombre(s[g.cle].max)}\u00a0${g.unite}`));
+        if (analyse.tendance) bloc.append(creer('div', 'detail', decrireTendance(analyse.tendance[g.cle], g)));
+        return bloc;
+    }));
+
+    // Période pas encore remplie (ou coupures) : la bulle dit ce que les chiffres couvrent
+    const mesures = !s ? `Aucune mesure sur ${nom}.`
+        : s.couverture < 0.95 * s.duree ? `Mesures disponibles : ${formaterDureePrecise(s.couverture)} sur ${nom}.`
+        : `Mesures complètes sur ${nom}.`;
+    document.getElementById('statsNote').replaceChildren(
+        creer('div', '', mesures),
+        creer('div', '', analyse.tendance
+            ? '« Depuis hier » : dernière heure comparée à la même heure la veille.'
+            : 'Pas assez de mesures pour comparer avec hier.'));
 }
 
 const NB_EVENEMENTS_AFFICHES = 3;     // les suivants sont dans la bulle de l'icône
 
-function creerEvenement(e) {
-    const li = creer('li', e.en_cours ? 'en-cours' : '');
-    const duree = (e.en_cours ? 'depuis ' : 'pendant ') + formaterDureePrecise(e.duree);
-    let texte;
-    if (e.type === 'coupure') {
-        texte = `🔌 Aucune mesure ${duree}`;
-    } else {
-        const [nom, unite] = e.type === 'temp' ? ['🌡️ Température', '°C'] : ['💧 Humidité', '%'];
-        texte = `${nom} > ${e.seuil.toLocaleString('fr-FR')}\u00a0${unite} ${duree}, `
-              + `max\u00a0${formaterNombre(e.pic)}\u00a0${unite}`;
+function creerEvenement(e, avecSeuil) {
+    const li = creer('li');
+    const titre = creer('div', '', e.type === 'coupure' ? '🔌 Aucune mesure'
+        : e.type === 'temp' ? '🌡️ Température élevée' : '💧 Humidité élevée');
+    if (e.en_cours) titre.append(creer('span', 'en-cours', 'en cours'));
+    // "2026-12-02 20:01:00" → "02/12 à 20:01"
+    const details = [`${e.debut.slice(8, 10)}/${e.debut.slice(5, 7)} à ${e.debut.slice(11, 16)}`,
+                     formaterDureePrecise(e.duree)];
+    if (e.type !== 'coupure') {
+        const unite = '\u00a0' + (e.type === 'temp' ? '°C' : '%');
+        details.push('max\u00a0' + formaterNombre(e.pic) + unite);
+        if (avecSeuil) details.push('seuil\u00a0' + e.seuil.toLocaleString('fr-FR') + unite);
     }
-    li.append(creer('span', 'quand', formaterHorodatage(e.debut, ' à ').slice(0, -3)
-                    + (e.en_cours ? ' (en cours)' : '')), texte);
+    li.append(titre, creer('div', 'detail', details.join(' · ')));
     return li;
 }
 
 function renderEvenements(evenements) {
-    const remplir = (id, liste) => document.getElementById(id).replaceChildren(
-        ...(liste.length ? liste.map(creerEvenement)
-                         : [creer('li', '', 'Aucun événement sur les 30 derniers jours.')]));
-    remplir('evenements', evenements.slice(0, NB_EVENEMENTS_AFFICHES));
-    remplir('evenementsTous', evenements);
+    const remplir = (id, liste, avecSeuil) => document.getElementById(id).replaceChildren(
+        ...(liste.length ? liste.map(e => creerEvenement(e, avecSeuil))
+                         : [creer('li', '', 'Aucun événement sur 30 jours')]));
+    remplir('evenements', evenements.slice(0, NB_EVENEMENTS_AFFICHES), false);
+    remplir('evenementsTous', evenements, true);
 }
 
 async function updateAnalyse() {
     try {
         const res = await fetch('/api/analyse');
         if (!res.ok) throw new Error('Erreur ' + res.status);
-        const a = await res.json();
-        renderStats(a.stats);
-        renderTendance(a.tendance);
-        renderEvenements(a.evenements);
+        analyse = await res.json();
+        renderStats();
+        renderEvenements(analyse.evenements);
     } catch (e) { console.error('Erreur analyse :', e); }
 }
 

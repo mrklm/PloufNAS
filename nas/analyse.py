@@ -18,7 +18,7 @@ NB_EVENEMENTS = 10              # la page en montre 3, les autres au survol de l
 
 # Courbes longues : durée affichée et durée de chaque point (moyenne)
 PERIODES = {"24h": (JOUR, 10 * 60), "7j": (7 * JOUR, HEURE)}
-PERIODES_STATS = {"24h": JOUR, "7j": 7 * JOUR}
+PERIODES_STATS = {"30min": 30 * 60, "24h": JOUR, "7j": 7 * JOUR}
 
 # Tendance : moyenne de la dernière heure, comparée à la même heure la veille
 DUREE_TENDANCE = HEURE

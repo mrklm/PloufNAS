@@ -91,22 +91,34 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
 
-![Schéma de câblage : Arduino, capteur SHT31 et écran LCD I2C](assets/cablage.svg)
+### Avec un Arduino Uno
 
-| Composant | Broche | Connexion Arduino |
-| :--- | :---: | :--- |
-| **SHT31** | VIN | 3.3V |
-| | GND | GND |
-| | SCL-T | A5 (SCL) |
-| | SAA-RH | A4 (SDA) |
-| **LCD I2C** | VCC | 5V |
-| | GND | GND |
-| | SDA | A4 (SDA) |
-| | SCL | A5 (SCL) |
+![Câblage sur Arduino Uno R3 : capteur SHT31 et écran LCD I2C](assets/cablage.svg)
 
-*(Les broches AL/AD du SHT31 doivent rester non connectées pour utiliser l'adresse I2C par défaut `0x44`)*.
+Sur l'Uno R3, les broches **SDA** et **SCL** (à côté d'AREF) sont reliées à **A4** et **A5** : le capteur et l'écran ont donc chacun leurs broches, sans fil à dédoubler. Si votre carte n'a pas ces deux broches, branchez aussi l'écran sur A4 et A5.
 
-Le SHT31 et l'écran partagent le bus I2C : leurs fils SDA arrivent tous les deux sur A4, leurs fils SCL sur A5, et leurs GND sur la même masse. L'écran est attendu à l'adresse `0x3F` ; si le vôtre reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
+### Avec un Arduino Nano
+
+![Brochage de l'Arduino Nano : broches utilisées par PloufNAS](assets/brochage-nano.svg)
+
+Le Nano n'a qu'une broche A4 et une broche A5 : les fils SDA du capteur et de l'écran vont tous les deux sur A4, et leurs fils SCL sur A5 (plaque d'essai, ou fils dédoublés).
+
+### Correspondance des broches
+
+| Composant | Broche | Arduino Uno R3 | Arduino Nano |
+| :--- | :--- | :--- | :--- |
+| **SHT31** | VIN | 3.3V | 3V3 |
+| | GND | GND | GND |
+| | SCL (marquée `SCL/T` sur la carte) | A5 | A5 |
+| | SDA (marquée `SAA/RH` sur la carte) | A4 | A4 |
+| **LCD I2C** | GND | GND | GND |
+| | VCC | 5V | 5V |
+| | SDA | SDA (ou A4) | A4 |
+| | SCL | SCL (ou A5) | A5 |
+
+- Fiez-vous aux **inscriptions de vos cartes** plutôt qu'à la position des broches : leur ordre peut changer d'un fabricant à l'autre, surtout sur le module I2C de l'écran.
+- Les broches AD et AL du SHT31 restent non connectées : le capteur garde son adresse I2C par défaut, `0x44`.
+- L'écran est attendu à l'adresse `0x3F`. S'il reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
 
 ---
 

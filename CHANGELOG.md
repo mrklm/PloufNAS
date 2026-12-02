@@ -12,6 +12,11 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
   avec LCD et bouton en facade + capteurs int/ext ?
 
+### Modifié
+- README : câblage redessiné d'après les vraies cartes (Uno R3, SHT31, LCD), brochage du Nano,
+  correspondance avec les inscriptions du SHT31 (`SCL/T` = SCL, `SAA/RH` = SDA)
+- Dashboard : icônes des statistiques et des événements agrandies
+
 ## [1.5.0] - 2026-12-02
 
 > **Mise à jour :** procédure courante du README. Le nouveau fichier `analyse.py` doit être

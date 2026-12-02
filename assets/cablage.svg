@@ -120,6 +120,8 @@
 <rect x="582.25" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
 <rect x="578.25" y="670" width="16" height="25" rx="3" fill="#188038" stroke="#FFFFFF" stroke-width="1"/>
 <text x="590.75" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 590.75 691)">A5</text>
+<text x="241.25" y="422" font-size="13" fill="#FFFFFF" text-anchor="start" font-weight="700">SDA = A4 et SCL = A5 : mêmes signaux</text>
+<text x="241.25" y="440" font-size="12" fill="#E0F2F3" text-anchor="start">(des fils en Y sur A4 et A5 conviennent aussi)</text>
 <rect x="290" y="85" width="90" height="118" rx="4" fill="#202124"/>
 <rect x="360" y="45" width="470" height="205" rx="5" fill="#1E7B3A" stroke="#14532A" stroke-width="2"/>
 <rect x="392" y="83" width="406" height="132" rx="4" fill="#151515"/>
@@ -161,6 +163,8 @@
 <text x="329" y="190.5" font-size="12" fill="#FFFFFF" text-anchor="middle" font-weight="700">SCL</text>
 <text x="352" y="59" font-size="11" fill="#5F6368" text-anchor="end">Module I2C soudé</text>
 <text x="352" y="73" font-size="11" fill="#5F6368" text-anchor="end">au dos (0x3F)</text>
+<rect x="470" y="13" width="250" height="24" rx="12" fill="#FFF4D6" stroke="#C9A227" stroke-width="1.5"/>
+<text x="595" y="30" font-size="13" fill="#5C4400" text-anchor="middle" font-weight="700">OPTIONNEL : affichage sur place</text>
 <rect x="770" y="440" width="200" height="180" rx="8" fill="#7B1FA2" stroke="#4A0072" stroke-width="2"/>
 <circle cx="930" cy="482" r="24" fill="#FFFFFF" stroke="#E0A82E" stroke-width="8"/>
 <rect x="888" y="536" width="42" height="44" rx="3" fill="#151515"/>
@@ -191,7 +195,7 @@
 <rect x="60" y="839" width="26" height="6" rx="3" fill="#E8710A"/>
 <text x="93" y="847" font-size="13" fill="#202124" text-anchor="start">3.3V (SHT31)</text>
 <rect x="240" y="839" width="26" height="6" rx="3" fill="#D93025"/>
-<text x="273" y="847" font-size="13" fill="#202124" text-anchor="start">5V (LCD)</text>
+<text x="273" y="847" font-size="13" fill="#202124" text-anchor="start">5V (LCD, optionnel)</text>
 <rect x="420" y="839" width="26" height="6" rx="3" fill="#202124"/>
 <text x="453" y="847" font-size="13" fill="#202124" text-anchor="start">GND (masse)</text>
 <rect x="600" y="839" width="26" height="6" rx="3" fill="#1A73E8"/>

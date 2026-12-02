@@ -107,11 +107,11 @@ body {
 
 /* Détail au survol de l'icône (ou au toucher, ou au clavier).
    La bulle touche l'icône : le curseur peut y entrer sans la refermer. */
-.icone-bulle { width: 49px; margin: 0 auto; }
+.icone-bulle { width: 60px; margin: 0 auto; }
 .icone-bulle button { display: block; padding: 0; border: none; background: none; cursor: help; }
-.icone-bulle img { display: block; width: 49px; height: 49px; }
+.icone-bulle img { display: block; width: 60px; height: 60px; }
 .bulle {
-    display: none; position: absolute; top: 61px; left: 10px; right: 10px; z-index: 10;
+    display: none; position: absolute; top: 72px; left: 10px; right: 10px; z-index: 10;
     padding: 10px; border-radius: 6px; border: 1px solid var(--fg);
     background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,0.35);
 }

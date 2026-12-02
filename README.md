@@ -1,7 +1,7 @@
 # 💧 PloufNAS
 
 > [!NOTE]
-> ✅ **Version 1.5.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, disque disparu), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
+> ✅ **Version 1.5.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, alerte si un disque n'est plus détecté), redémarrage du NAS et mise à jour depuis les versions précédentes testés.
 >
 > PloufNAS surveille votre NAS ; il ne remplace pas une **sauvegarde** de vos données. La détection du GPU n’est pas encore disponible.
 
@@ -87,7 +87,7 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 
 - 1x Arduino (Uno, Nano ou compatible)
 - 1x Capteur de température et d'humidité **SHT31** (interface I2C)
-- 1x Écran LCD I2C 16x2 (optionnel, pour affichage local sur l'Arduino)
+- 1x Écran LCD I2C 16x2 (**optionnel** : affiche la température et l'humidité sur place, pratique quand on est à côté du NAS)
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
 
@@ -95,7 +95,9 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 
 ![Câblage sur Arduino Uno R3 : capteur SHT31 et écran LCD I2C](assets/cablage.svg)
 
-Sur l'Uno R3, les broches **SDA** et **SCL** (à côté d'AREF) sont reliées à **A4** et **A5** : le capteur et l'écran ont donc chacun leurs broches, sans fil à dédoubler. Si votre carte n'a pas ces deux broches, branchez aussi l'écran sur A4 et A5.
+Sur l'Uno R3, les broches **SDA** et **SCL** (à côté d'AREF) sont reliées à **A4** et **A5** : le capteur et l'écran ont donc chacun leurs broches, sans fil à dédoubler.
+
+> 💡 **Fils en Y sur A4 et A5** : c'est équivalent, ce sont les mêmes signaux. Un montage déjà fait ainsi n'a pas à être modifié, et c'est la solution si votre carte n'a pas les broches SDA et SCL.
 
 ### Avec un Arduino Nano
 
@@ -111,13 +113,14 @@ Le Nano n'a qu'une broche A4 et une broche A5 : les fils SDA du capteur et de l'
 | | GND | GND | GND |
 | | SCL (marquée `SCL/T` sur la carte) | A5 | A5 |
 | | SDA (marquée `SAA/RH` sur la carte) | A4 | A4 |
-| **LCD I2C** | GND | GND | GND |
+| **LCD I2C** (optionnel) | GND | GND | GND |
 | | VCC | 5V | 5V |
 | | SDA | SDA (ou A4) | A4 |
 | | SCL | SCL (ou A5) | A5 |
 
 - Fiez-vous aux **inscriptions de vos cartes** plutôt qu'à la position des broches : leur ordre peut changer d'un fabricant à l'autre, surtout sur le module I2C de l'écran.
 - Les broches AD et AL du SHT31 restent non connectées : le capteur garde son adresse I2C par défaut, `0x44`.
+- **Sans écran**, ne branchez que le SHT31 : le croquis reste le même, il n'y a rien à modifier.
 - L'écran est attendu à l'adresse `0x3F`. S'il reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
 
 ---
@@ -436,7 +439,7 @@ Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre �
 | `[ALERTE] Temperature NAS` / `[ALERTE] Humidite NAS` | une mesure dépasse le seuil |
 | `[URGENT] Plus de donnees du capteur` | aucune mesure valide depuis 15 minutes |
 | `[URGENT] Ecriture CSV impossible` | le fichier CSV ne peut plus être écrit (volume non monté…) |
-| CPU, disques, SMART, disque disparu | voir [Alertes système](#alertes-système) |
+| CPU, disques, SMART, disque qui n'est plus détecté | voir [Alertes système](#alertes-système) |
 | `[URGENT] Erreur du script monitoring` | le collecteur s'arrête sur une erreur inattendue (systemd le relance) |
 
 Chaque alerte est suivie d'une notification de retour à la normale quand le problème disparaît.
@@ -592,7 +595,7 @@ Panneau ⚙️ Paramètres → « Alertes système », ou `alertes_systeme` dans
 | Température CPU | au-dessus du seuil (75 °C par défaut) | 3 °C sous le seuil |
 | Température disques | un disque au-dessus du seuil (50 °C par défaut) | 2 °C sous le seuil |
 | État SMART dégradé | auto-diagnostic SMART en échec, ou secteurs réalloués / en attente / irrécupérables | plus aucune anomalie |
-| Disque disparu ou muet | un disque connu n'est plus listé par le système, ou ne répond plus à SMART deux relevés de suite (~10 min) | le disque répond de nouveau |
+| Disque qui n'est plus détecté ou ne répond plus (`[URGENT] Disque disparu ou muet`) | un disque connu n'est plus listé par le système, ou ne répond plus à SMART deux relevés de suite (~10 min) | le disque répond de nouveau |
 
 Le fonctionnement des relevés (veille des disques, disque retiré volontairement) est détaillé dans [Surveillance des disques](#surveillance-des-disques).
 
@@ -873,7 +876,7 @@ Le script n'envoie une notification **qu'aux transitions** :
 
 Le CPU est relevé chaque minute, les disques toutes les 5 minutes avec `smartctl -n standby` : **un disque en veille n'est jamais réveillé**, il garde sa dernière valeur connue et n'est pas pris en compte pour les alertes tant qu'il dort. Les disques sont identifiés par leur n° de série (le nom `/dev/sdX` peut changer au redémarrage, sans fausse alerte).
 
-**Disque disparu** : le service se souvient des disques du dernier relevé (`systeme.json`). Un disque qui ne revient pas après un redémarrage du NAS est donc signalé dès le démarrage. Si vous retirez un disque **volontairement**, l'alerte part une fois ; le disque est oublié au redémarrage suivant du service (`sudo systemctl restart monitor-climat`). Le relevé est écrit dans `systeme.json`, que le dashboard lit sans interroger les disques.
+**Disque qui n'est plus détecté** : le service se souvient des disques du dernier relevé (`systeme.json`). Un disque qui ne revient pas après un redémarrage du NAS est donc signalé dès le démarrage. Si vous retirez un disque **volontairement**, l'alerte part une fois ; le disque est oublié au redémarrage suivant du service (`sudo systemctl restart monitor-climat`). Le relevé est écrit dans `systeme.json`, que le dashboard lit sans interroger les disques.
 
 ---
 

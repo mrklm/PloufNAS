@@ -89,20 +89,19 @@ body {
 .analyse tbody th { text-align: left; font-weight: normal; }
 .analyse tbody tr + tr { border-top: 1px solid var(--bg); }
 .analyse p { margin: 0; }
-.titre-icone { display: flex; align-items: center; gap: 8px; height: 36px; margin-bottom: 4px; }
+.titre-icone { display: flex; align-items: center; gap: 8px; height: 43px; margin-bottom: 4px; }
 .titre-icone h2 { margin: 0; }
-.titre-icone img { display: block; width: 36px; height: 36px; }
-/* Les 10 derniers événements, au survol de l'icône (ou au toucher, ou au clavier).
+.titre-icone img { display: block; width: 43px; height: 43px; }
+/* Détail (mesures disponibles, 10 derniers événements) au survol de l'icône (ou au toucher, ou au clavier).
    La bulle touche l'icône : le curseur peut y entrer sans la refermer. */
-.voir-evenements button { display: block; padding: 0; border: none; background: none; cursor: help; }
+.icone-bulle button { display: block; padding: 0; border: none; background: none; cursor: help; }
 .bulle {
-    display: none; position: absolute; top: 36px; left: 0; right: 0; z-index: 10;
+    display: none; position: absolute; top: 43px; left: 0; right: 0; z-index: 10;
     padding: 10px; border-radius: 6px; border: 1px solid var(--fg);
     background: var(--panel); box-shadow: 0 6px 20px rgba(0,0,0,0.35);
 }
-.voir-evenements:hover .bulle, .voir-evenements:focus-within .bulle { display: block; }
-.analyse .note { font-size: 0.85em; opacity: 0.8; margin-top: 2px; }
-.analyse table + .note + h2 { margin-top: 8px; }
+.icone-bulle:hover .bulle, .icone-bulle:focus-within .bulle { display: block; }
+.analyse table + h2 { margin-top: 8px; }
 .analyse ul { margin: 0; padding: 0; list-style: none; }
 .analyse li { margin-bottom: 5px; line-height: 1.3; }
 .analyse li .quand { display: block; font-size: 0.85em; opacity: 0.8; }

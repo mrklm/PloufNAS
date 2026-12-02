@@ -675,14 +675,14 @@ function renderStats(stats) {
             lignes.push(tr);
         }
         // Période pas encore remplie (ou coupures) : on dit ce que les chiffres couvrent
-        if (s && s.couverture < 0.95 * s.duree) {
-            partielles.push(`${formaterDureePrecise(s.couverture)} sur ${nom}`);
+        if (!s || s.couverture < 0.95 * s.duree) {
+            partielles.push(`${s ? formaterDureePrecise(s.couverture) : 'aucune'} sur ${nom}`);
         }
     }
     document.getElementById('statsLignes').replaceChildren(...lignes);
-    const note = document.getElementById('statsNote');
-    note.hidden = partielles.length === 0;
-    note.textContent = 'Mesures disponibles : ' + partielles.join(', ') + '.';
+    document.getElementById('statsNote').textContent = partielles.length
+        ? 'Mesures disponibles : ' + partielles.join(', ') + '.'
+        : 'Mesures complètes sur 24 h et 7 jours.';
 }
 
 function renderTendance(t) {
@@ -773,7 +773,7 @@ document.getElementById('helpModal').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (document.activeElement.closest('.voir-evenements')) document.activeElement.blur();
+    if (document.activeElement.closest('.icone-bulle')) document.activeElement.blur();
     if (document.getElementById('helpModal').classList.contains('active')) closeHelp();
     else if (modaleParametres.classList.contains('active')) closeSettings();
 });

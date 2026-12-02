@@ -42,7 +42,13 @@
         <div class="analyse" id="analyseBlock">
             <div class="analyse-partie">
                 <div class="titre-icone">
-                    <img src="static/img/stat.png" alt="">
+                    <div class="icone-bulle">
+                        <button type="button" aria-label="Voir la durée des mesures disponibles"
+                                aria-describedby="statsNote">
+                            <img src="static/img/stat.png" alt="">
+                        </button>
+                        <div class="bulle" id="statsNote" role="tooltip"></div>
+                    </div>
                     <h2>Statistiques</h2>
                 </div>
                 <table>
@@ -51,13 +57,12 @@
                     </thead>
                     <tbody id="statsLignes"></tbody>
                 </table>
-                <p class="note" id="statsNote" hidden></p>
                 <h2>Tendance</h2>
                 <p id="tendance">--</p>
             </div>
             <div class="analyse-partie">
                 <div class="titre-icone">
-                    <div class="voir-evenements">
+                    <div class="icone-bulle">
                         <button type="button" aria-label="Voir les 10 derniers événements"
                                 aria-describedby="bulleEvenements">
                             <img src="static/img/evenement.png" alt="">
@@ -283,7 +288,8 @@
                     <li>Mode complet : affiche aussi les disques et le processeur. Survolez-les pour
                         voir le détail (modèle, état SMART, heures de fonctionnement…).</li>
                     <li>Analyse (mode complet) : minimum, moyenne et maximum ; écart entre la
-                        dernière heure et la même heure la veille ; 3 derniers événements des
+                        dernière heure et la même heure la veille ; durée réellement mesurée au
+                        survol de l'icône des statistiques ; 3 derniers événements des
                         30 derniers jours (placez le curseur sur l'icône, ou touchez-la, pour voir
                         les 10 derniers). Les dépassements sont recherchés avec les seuils
                         actuels, et une coupure est signalée après 15 minutes sans mesure.</li>

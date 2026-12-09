@@ -168,6 +168,46 @@
                     Laissez vide pour utiliser tout l'historique.</div>
             </div>
 
+            <!-- Export CSV (lecture seule : sans mot de passe) -->
+            <div class="section">
+                <h3>Export des données</h3>
+                <div class="number-row">
+                    <label for="exportPeriode">Période :</label>
+                    <select id="exportPeriode">
+                        <option value="24h">24 dernières heures</option>
+                        <option value="7j" selected>7 derniers jours</option>
+                        <option value="30j">30 derniers jours</option>
+                        <option value="tout">Tout l'historique</option>
+                        <option value="dates">Dates au choix…</option>
+                    </select>
+                </div>
+                <div class="number-row" id="exportDates">
+                    <label for="exportDu">Du :</label>
+                    <input type="date" id="exportDu" min="2000-01-01" max="2099-12-31">
+                    <label for="exportAu" class="court">au :</label>
+                    <input type="date" id="exportAu" min="2000-01-01" max="2099-12-31">
+                </div>
+                <div class="number-row">
+                    <label for="exportPrecision">Précision :</label>
+                    <select id="exportPrecision">
+                        <option value="1min">Chaque mesure (1 min)</option>
+                        <option value="10min" selected>Moyennes par 10 min</option>
+                        <option value="1h">Moyennes par heure</option>
+                        <option value="1j">Moyennes par jour</option>
+                    </select>
+                </div>
+                <div class="checkbox">
+                    <input type="checkbox" id="exportDebutAnalyse" checked>
+                    <label for="exportDebutAnalyse">Ignorer les mesures avant le début de l'analyse</label>
+                </div>
+                <div class="hint">Fichier CSV standard : température, humidité, humidité absolue et
+                    point de rosée. Une légende en tête du fichier explique son contenu et sa lecture.</div>
+                <div class="message" id="exportMessage" role="status"></div>
+                <div class="actions">
+                    <button id="exportCsv">Télécharger le CSV</button>
+                </div>
+            </div>
+
             <!-- 6. Alertes système (vérifiées par monitor_climat.py) -->
             <div class="section">
                 <h3>Alertes système</h3>
@@ -317,6 +357,8 @@
                         passe.</li>
                     <li>Seuils, alertes, couleurs et début de l'analyse : enregistrés sur le NAS, mot de passe
                         obligatoire. Ils s'appliquent aussitôt, sans redémarrage.</li>
+                    <li>Export des données : fichier CSV des mesures (moyennes au choix), avec
+                        l'humidité absolue et le point de rosée calculés, sans mot de passe.</li>
                     <li>Le mot de passe se définit sur le NAS :
                         <code>sudo python3 config.py --mot-de-passe</code>. Après 5 essais
                         incorrects, l'accès est bloqué 15 minutes.</li>

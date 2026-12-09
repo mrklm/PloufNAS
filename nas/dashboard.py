@@ -14,7 +14,7 @@ import logging
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import Flask, Response, jsonify, request, send_from_directory
 
@@ -26,6 +26,10 @@ VERSION = "1.5.0"
 NB_POINTS = 30          # nombre de mesures renvoyées par /api (30 min à 1 mesure/min)
 # Au-delà, la page signale que les mesures ne sont plus à jour (1 ligne par minute dans le CSV)
 DELAI_MESURES_A_JOUR = 5 * 60   # secondes
+
+# Export CSV : périodes proposées (None : dates choisies ou tout l'historique)
+EXPORT_PERIODES = {"24h": analyse.JOUR, "7j": 7 * analyse.JOUR, "30j": 30 * analyse.JOUR,
+                   "tout": None, "dates": None}
 
 # Limitation des mots de passe faux, par adresse IP
 ESSAIS_MAX = 5          # échecs autorisés…
@@ -138,6 +142,33 @@ def mesures_analysees(cfg, maintenant):
     debut = cfg["analyse"]["debut"]
     debut = datetime.fromisoformat(debut).timestamp() if debut else 0
     return analyse.depuis(historique.lire(config.chemin_csv(cfg)), debut, maintenant)
+
+
+def lire_csv_complet(chemin):
+    """Tout l'historique (export au-delà des jours gardés par Historique)."""
+    try:
+        with open(chemin, encoding="utf-8", errors="replace") as f:
+            return analyse.lire_mesures(f)
+    except FileNotFoundError:
+        return []
+
+
+def fenetre_export(args, maintenant):
+    """(début, fin) en secondes depuis l'époque ; lève ValueError avec un message lisible."""
+    periode = args.get("periode", "")
+    if periode not in EXPORT_PERIODES:
+        raise ValueError("Période inconnue.")
+    if periode != "dates":
+        duree = EXPORT_PERIODES[periode]
+        return (maintenant - duree if duree else 0), maintenant
+    try:
+        du = datetime.strptime(args.get("du", ""), "%Y-%m-%d")
+        au = datetime.strptime(args.get("au", ""), "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("Dates invalides : choisissez un jour de début et un jour de fin.")
+    if du > au:
+        raise ValueError("La date de début est postérieure à la date de fin.")
+    return du.timestamp(), (au + timedelta(days=1)).timestamp() - 1
 
 
 # ============================================================
@@ -300,6 +331,50 @@ def api_analyse():
         return erreur(f"Configuration invalide sur le NAS : {e}", 500)
     maintenant = time.time()
     return jsonify(analyse.analyser(mesures_analysees(cfg, maintenant), maintenant, cfg["seuils"]))
+
+
+@app.route("/api/export")
+def api_export():
+    """Fichier CSV : moyennes par période, valeurs calculées et légende en tête."""
+    precision = request.args.get("precision", "")
+    if precision not in analyse.PRECISIONS:
+        return erreur("Précision inconnue.", 400)
+    maintenant = time.time()
+    try:
+        debut, fin = fenetre_export(request.args, maintenant)
+    except ValueError as e:
+        return erreur(str(e), 400)
+    try:
+        cfg = config.charger()
+    except config.ConfigInvalide as e:
+        return erreur(f"Configuration invalide sur le NAS : {e}", 500)
+    debut_analyse = cfg["analyse"]["debut"] if request.args.get("debut_analyse") == "1" else ""
+    if debut_analyse:
+        debut = max(debut, datetime.fromisoformat(debut_analyse).timestamp())
+
+    chemin = config.chemin_csv(cfg)
+    try:
+        if debut >= maintenant - analyse.JOURS_ANALYSES * analyse.JOUR:
+            mesures = historique.lire(chemin)
+        else:
+            mesures = lire_csv_complet(chemin)
+    except OSError as e:
+        log.error("Lecture de l'historique impossible : %s", e)
+        return erreur("Impossible de lire l'historique sur le NAS.", 500)
+    mesures = analyse.depuis(mesures, debut, fin)
+    if not mesures:
+        return erreur("Aucune mesure sur cette période.", 404)
+
+    lignes = analyse.lignes_export(mesures, analyse.PRECISIONS[precision][0])
+    sortie = io.StringIO()
+    sortie.write("\n".join(analyse.legende_export(precision, mesures, len(lignes), debut_analyse,
+                                                    datetime.now())) + "\n")
+    ecrivain = csv.writer(sortie, lineterminator="\n")
+    ecrivain.writerow(analyse.COLONNES_EXPORT)
+    ecrivain.writerows(lignes)
+    nom = f"ploufnas_climat_{lignes[0][0][:10]}_{lignes[-1][0][:10]}_{precision}.csv"
+    return Response(sortie.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{nom}"'})
 
 
 @app.route("/api/systeme")

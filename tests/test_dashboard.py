@@ -138,6 +138,53 @@ class TestApi(unittest.TestCase):
         os.remove(chemin)
         self.assertEqual(h.lire(chemin), [])
 
+    def export(self, **params):
+        return self.client.get("/api/export", query_string=params)
+
+    def test_export_dates(self):
+        r = self.export(periode="dates", du="2026-11-12", au="2026-11-12", precision="10min")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.mimetype, "text/csv")
+        self.assertIn('filename="ploufnas_climat_2026-11-12_2026-11-12_10min.csv"',
+                      r.headers["Content-Disposition"])
+        lignes = r.get_data(as_text=True).splitlines()
+        donnees = [l for l in lignes if not l.startswith("#")]
+        self.assertTrue(lignes[0].startswith("# PloufNAS"))
+        self.assertEqual(donnees[0], ",".join(dashboard.analyse.COLONNES_EXPORT))
+        self.assertEqual([l[:16] for l in donnees[1:]],
+                         ["2026-11-12 10:00", "2026-11-12 10:10", "2026-11-12 10:20",
+                          "2026-11-12 10:30"])
+        jour = self.export(periode="dates", du="2026-11-01", au="2026-11-30", precision="1j")
+        self.assertEqual(jour.get_data(as_text=True).splitlines()[-1][:11], "2026-11-12,")
+
+    def test_export_debut_analyse(self):
+        r = self.post({"analyse": {"debut": "2026-11-12T10:30"}}, auth("secret123"))
+        self.assertEqual(r.status_code, 200)
+        params = dict(periode="dates", du="2026-11-12", au="2026-11-12", precision="1min")
+        texte = self.export(debut_analyse="1", **params).get_data(as_text=True)
+        self.assertIn("avant le 2026-11-12 10:30", texte)
+        self.assertEqual(len([l for l in texte.splitlines() if not l.startswith("#")]), 1 + 10)
+        texte = self.export(debut_analyse="0", **params).get_data(as_text=True)
+        self.assertEqual(len([l for l in texte.splitlines() if not l.startswith("#")]), 1 + 40)
+
+    def test_export_tout_l_historique(self):
+        maintenant = datetime(2027, 6, 1).timestamp()     # au-delà des 30 jours en cache
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            r = self.export(periode="tout", precision="1h")
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.get_data(as_text=True).splitlines()[-1][:17], "2026-11-12 10:00,")
+            self.assertEqual(self.export(periode="7j", precision="1h").status_code, 404)
+
+    def test_export_parametres_invalides(self):
+        for params in ({"periode": "1an", "precision": "1h"},
+                       {"periode": "7j", "precision": "2min"},
+                       {"periode": "dates", "precision": "1h", "du": "2026-11-13", "au": "2026-11-12"},
+                       {"periode": "dates", "precision": "1h", "du": "hier"}):
+            with self.subTest(params=params):
+                r = self.export(**params)
+                self.assertEqual(r.status_code, 400)
+                self.assertTrue(r.get_json()["message"])
+
     def test_get_config_sans_secret(self):
         data = self.client.get("/api/config").get_json()
         texte = json.dumps(data)

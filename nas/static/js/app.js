@@ -172,8 +172,8 @@ function initColorPickers() {
 // ============================================================
 // MODALE
 // ============================================================
-function afficherMessage(texte, type) {
-    const zone = document.getElementById('settingsMessage');
+function afficherMessage(texte, type, id = 'settingsMessage') {
+    const zone = document.getElementById(id);
     zone.textContent = texte || '';
     zone.className = 'message' + (type ? ' ' + type : '');
 }
@@ -750,6 +750,57 @@ async function updateAnalyse() {
 }
 
 // ============================================================
+// EXPORT CSV
+// ============================================================
+function majExportDates() {
+    const choix = document.getElementById('exportPeriode').value === 'dates';
+    document.getElementById('exportDates').classList.toggle('cache', !choix);
+}
+
+async function exporterCsv() {
+    const params = new URLSearchParams({
+        periode: document.getElementById('exportPeriode').value,
+        precision: document.getElementById('exportPrecision').value,
+        debut_analyse: document.getElementById('exportDebutAnalyse').checked ? '1' : '0'
+    });
+    if (params.get('periode') === 'dates') {
+        const du = document.getElementById('exportDu').value;
+        const au = document.getElementById('exportAu').value;
+        if (!du || !au) {
+            afficherMessage('Choisissez un jour de début et un jour de fin.', 'erreur', 'exportMessage');
+            return;
+        }
+        params.set('du', du);
+        params.set('au', au);
+    }
+    const bouton = document.getElementById('exportCsv');
+    bouton.disabled = true;
+    afficherMessage('Préparation du fichier…', 'info', 'exportMessage');
+    try {
+        const res = await fetch('/api/export?' + params);
+        if (!res.ok) {
+            let message = 'Erreur ' + res.status;
+            try { message = (await res.json()).message || message; } catch (e) { /* pas de JSON */ }
+            throw new Error(message);
+        }
+        const fichier = await res.blob();
+        const nom = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+        const lien = document.createElement('a');
+        lien.href = URL.createObjectURL(fichier);
+        lien.download = nom ? nom[1] : 'ploufnas_climat.csv';
+        document.body.appendChild(lien);
+        lien.click();
+        lien.remove();
+        setTimeout(() => URL.revokeObjectURL(lien.href), 10000);
+        afficherMessage('', null, 'exportMessage');
+    } catch (e) {
+        afficherMessage('Export impossible : ' + e.message, 'erreur', 'exportMessage');
+    } finally {
+        bouton.disabled = false;
+    }
+}
+
+// ============================================================
 // INIT
 // ============================================================
 
@@ -766,6 +817,8 @@ if (window.ResizeObserver && chartContainer) {
 document.getElementById('openSettings').addEventListener('click', openSettings);
 document.getElementById('closeSettings').addEventListener('click', closeSettings);
 document.getElementById('applySettings').addEventListener('click', applySettings);
+document.getElementById('exportPeriode').addEventListener('change', majExportDates);
+document.getElementById('exportCsv').addEventListener('click', exporterCsv);
 document.getElementById('openHelp').addEventListener('click', openHelp);
 document.getElementById('closeHelp').addEventListener('click', closeHelp);
 document.getElementById('periodes').addEventListener('click', (e) => {
@@ -798,6 +851,7 @@ document.querySelectorAll('img').forEach(img => {
 const prefs = appliquerPrefs();
 initThemes(prefs);
 initColorPickers();
+majExportDates();
 updateModeUI();
 loadConfig().then(updateSysteme);
 setInterval(updateSysteme, 60000);

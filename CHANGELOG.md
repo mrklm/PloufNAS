@@ -7,8 +7,13 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec
+  humidité absolue, point de rosée et légende d'interprétation en tête du fichier
+
 ### À venir
 - Ajout d'un second capteur pour comparaison ?
+- Historique CPU et disques (export)
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
   avec LCD et bouton en facade + capteurs int/ext ?
 

@@ -111,5 +111,44 @@ class TestCourbe(unittest.TestCase):
         self.assertEqual(analyse.analyser([], T0, SEUILS)["evenements"], [])
 
 
+
+class TestExport(unittest.TestCase):
+    def test_valeurs_calculees(self):
+        self.assertAlmostEqual(analyse.humidite_absolue(16, 70), 9.52, places=2)
+        self.assertAlmostEqual(analyse.point_de_rosee(16, 70), 10.53, places=2)
+        self.assertAlmostEqual(analyse.point_de_rosee(20, 100), 20.0, places=6)
+        self.assertLess(analyse.point_de_rosee(20, 0), -50)     # pas d'erreur à 0 %
+
+    def test_moyennes_par_10_min(self):
+        # 18:00 à 18:14, puis rien jusqu'à 18:40 : les périodes vides n'ont pas de ligne
+        mesures = serie([20.0] * 10 + [22.0] * 5) + serie([25.0], debut=T0 + 40 * MIN)
+        lignes = analyse.lignes_export(mesures, 600)
+        self.assertEqual([l[0] for l in lignes],
+                         ["2026-12-01 18:00", "2026-12-01 18:10", "2026-12-01 18:40"])
+        self.assertEqual(lignes[1][1:3], ["22.0", "60.0"])
+        self.assertEqual(len(lignes[0]), len(analyse.COLONNES_EXPORT))
+        self.assertEqual(lignes[0][3], f"{analyse.humidite_absolue(20, 60):.2f}")
+
+    def test_jour_et_minute(self):
+        mesures = serie([20.0, 21.0, 22.0], debut=T0 + 5 * 3600 + 58 * MIN)   # 23:58 à 00:00
+        jours = analyse.lignes_export(mesures, analyse.JOUR)
+        self.assertEqual([l[0] for l in jours], ["2026-12-01", "2026-12-02"])
+        self.assertEqual(jours[0][1], "20.5")
+        self.assertEqual(len(analyse.lignes_export(mesures, 60)), 3)
+
+    def test_legende(self):
+        mesures = serie([20.0, 21.0])
+        legende = analyse.legende_export("10min", mesures, 1, "2026-12-01T18:00",
+                                         datetime(2026, 12, 9, 10, 0))
+        self.assertTrue(all(l.startswith("#") for l in legende))
+        self.assertFalse([l for l in legende if "," in l])      # tableur : une seule colonne
+        texte = "\n".join(legende)
+        for attendu in ("moyennes par 10 minutes", "de 2026-12-01 18:00 à 2026-12-01 18:01",
+                        "avant le 2026-12-01 18:00", "point_de_rosee_c", 'comment="#"'):
+            self.assertIn(attendu, texte)
+        self.assertIn("Mesures exclues : aucune",
+                      "\n".join(analyse.legende_export("1h", mesures, 1, "", datetime.now())))
+
+
 if __name__ == "__main__":
     unittest.main()

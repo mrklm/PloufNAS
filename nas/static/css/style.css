@@ -249,6 +249,10 @@ body.mode-full .system { margin-bottom: 0; }
 }
 .modal .number-row input[type=password],
 .modal .number-row input[type=datetime-local] { width: 170px; }
+.modal .number-row input[type=date] { width: 140px; }
+.modal .number-row select { width: auto; flex: 1; margin: 0; }
+.modal .number-row label.court { flex: 0 0 auto; }
+.modal .number-row.cache { display: none; }
 .modal .hint { font-size: 0.8em; opacity: 0.7; margin-top: 3px; }
 .modal .message { min-height: 1em; margin-top: 6px; font-size: 0.9em; }
 .modal .message.erreur { background: #B00020; color: #FFFFFF; padding: 4px 8px; border-radius: 4px; font-weight: bold; }

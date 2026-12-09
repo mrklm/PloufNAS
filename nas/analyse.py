@@ -156,3 +156,104 @@ def courbe(mesures, maintenant, periode):
             "hum": round(_moyenne([g[1] for g in groupe]), 1) if groupe else None,
         })
     return points
+
+
+# ============================================================
+# EXPORT CSV
+# ============================================================
+# Précision : durée de chaque ligne (moyenne), libellé repris dans la légende du fichier
+PRECISIONS = {
+    "1min": (60, "chaque mesure (1 minute)"),
+    "10min": (10 * 60, "moyennes par 10 minutes"),
+    "1h": (HEURE, "moyennes par heure"),
+    "1j": (JOUR, "moyennes par jour"),
+}
+COLONNES_EXPORT = ["date", "temperature_c", "humidite_pct", "humidite_absolue_g_m3",
+                   "point_de_rosee_c"]
+
+# Formule de Magnus (au-dessus de l'eau)
+MAGNUS_A, MAGNUS_B = 17.62, 243.12
+
+
+def humidite_absolue(temp, hum):
+    """Masse d'eau dans l'air, en g/m³."""
+    pression = 6.112 * math.exp(MAGNUS_A * temp / (MAGNUS_B + temp)) * hum / 100   # hPa
+    return 216.7 * pression / (273.15 + temp)
+
+
+def point_de_rosee(temp, hum):
+    """Température à laquelle l'eau de l'air se condense, en °C."""
+    gamma = math.log(max(hum, 0.1) / 100) + MAGNUS_A * temp / (MAGNUS_B + temp)
+    return MAGNUS_B * gamma / (MAGNUS_A - gamma)
+
+
+def _debut_periode(ts, pas):
+    """Début de la période, en heure locale (les jours commencent à minuit chez l'utilisateur)."""
+    moment = datetime.fromtimestamp(ts)
+    if pas >= JOUR:
+        return moment.strftime("%Y-%m-%d")
+    minutes = pas // 60
+    minute = moment.minute - moment.minute % minutes if minutes < 60 else 0
+    return moment.replace(minute=minute).strftime("%Y-%m-%d %H:%M")
+
+
+def lignes_export(mesures, pas):
+    """Moyennes par période ; une période sans mesure n'a pas de ligne."""
+    groupes = {}
+    for ts, temp, hum in mesures:     # mesures triées : les périodes restent dans l'ordre
+        groupes.setdefault(_debut_periode(ts, pas), []).append(
+            (temp, hum, humidite_absolue(temp, hum), point_de_rosee(temp, hum)))
+    return [[periode] + [f"{_moyenne([g[i] for g in groupe]):.{decimales}f}"
+                         for i, decimales in enumerate((1, 1, 2, 1))]
+            for periode, groupe in groupes.items()]
+
+
+def legende_export(precision, mesures, nb_lignes, debut_analyse, exporte_le):
+    """Lignes « # » placées en tête du fichier exporté."""
+    exclues = (f"celles d'avant le {debut_analyse.replace('T', ' ')} (début de l'analyse "
+               "réglé dans PloufNAS)" if debut_analyse else "aucune")
+    # Aucune virgule dans la légende : un tableur la laisse ainsi dans la première colonne
+    texte = f"""PloufNAS - mesures climat autour du NAS
+
+Ce fichier contient la température et l'humidité relevées près du NAS par un capteur SHT31
+relié à un Arduino (une mesure par minute). Il ajoute deux valeurs calculées à partir d'elles.
+Les lignes qui commencent par « # » forment cette légende ; les données suivent au format CSV
+standard : une ligne d'en-tête puis une ligne par période. Séparateur : la virgule.
+Séparateur décimal : le point. Encodage : UTF-8. Cette légende ne contient aucune virgule :
+chacune de ses lignes reste dans la première colonne d'un tableur.
+
+Pour l'ouvrir :
+  LibreOffice Calc ou Excel : importez le fichier avec la virgule comme séparateur et le point
+    comme séparateur décimal (encodage UTF-8). Les données commencent sous la légende.
+  Python (pandas) : pandas.read_csv avec l'option comment="#" ignore cette légende.
+
+Exporté le : {exporte_le.strftime("%Y-%m-%d %H:%M")} (heure du NAS)
+Mesures : de {texte_heure(mesures[0][0])[:16]} à {texte_heure(mesures[-1][0])[:16]}
+Précision : {PRECISIONS[precision][1]}
+Mesures exclues : {exclues}
+Nombre de lignes de données : {nb_lignes}
+
+Colonnes :
+  date                    début de la période en heure locale du NAS (AAAA-MM-JJ HH:MM
+                          ou AAAA-MM-JJ pour les moyennes par jour)
+  temperature_c           température moyenne en °C (précision du capteur : ±0.2 °C environ)
+  humidite_pct            humidité relative moyenne en % (précision du capteur : ±2 % environ)
+  humidite_absolue_g_m3   masse d'eau contenue dans un mètre cube d'air en g/m³ (calculée)
+  point_de_rosee_c        température en dessous de laquelle l'eau de l'air se condense
+                          en °C (calculé)
+
+Interprétation :
+  - L'humidité relative dépend de la température : elle monte quand l'air se refroidit même
+    sans apport d'eau. L'humidité absolue ne change que si de l'eau entre dans l'air ou en sort
+    (porte ouverte ou temps humide par exemple) : c'est elle qu'il faut comparer d'un jour à
+    l'autre.
+  - Plus le point de rosée est proche de la température et plus le risque de condensation est
+    grand : une surface plus froide que le point de rosée se couvre de buée. Un écart de moins
+    de 3 °C mérite attention.
+  - Les valeurs calculées utilisent la formule de Magnus. Leur précision découle de celle du
+    capteur (environ ±0.3 g/m³ et ±0.5 °C).
+  - Une période sans aucune mesure n'a pas de ligne : un saut dans les dates indique une
+    coupure (capteur débranché ou NAS éteint par exemple). Une période incomplète est moyennée
+    sur les mesures reçues.
+"""
+    return [("# " + ligne).rstrip() for ligne in texte.splitlines()]

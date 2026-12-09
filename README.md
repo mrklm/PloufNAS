@@ -55,6 +55,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 **Dashboard**
 - **Dashboard Web** : interface légère en Flask + Chart.js (servie en local, fonctionne sans Internet), accessible sur tout le réseau local.
 - **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, coupures de mesures).
+- **Export CSV** : mesures téléchargeables depuis les paramètres (période et précision au choix), avec l'humidité absolue et le point de rosée calculés, et une légende en tête du fichier.
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
 - **Thèmes personnalisés** : 16 thèmes intégrés (Sombres, Clairs, et "Pouêt-Pouêt") ; le dernier choisi est conservé, ou tiré au hasard à chaque chargement (option).
@@ -426,6 +427,13 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 - **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
 
 Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
+
+**Export des données** (⚙️ Paramètres, sans mot de passe) : télécharge un fichier CSV standard (virgule comme séparateur, point décimal, UTF-8).
+
+- **Période** : 24 h, 7 jours, 30 jours, tout l'historique ou deux dates au choix ; la case « Ignorer les mesures avant le début de l'analyse » (cochée par défaut) applique la date réglée ci-dessus.
+- **Précision** : chaque mesure (1 min), ou moyennes par 10 min (par défaut), par heure ou par jour, en heure locale du NAS. Une période sans mesure n'a pas de ligne.
+- **Colonnes** : `date`, `temperature_c`, `humidite_pct`, `humidite_absolue_g_m3` et `point_de_rosee_c`. Les deux dernières sont calculées à partir de la température et de l'humidité (formule de Magnus) : l'humidité absolue montre si de l'eau entre dans l'air, le point de rosée indique le risque de condensation.
+- **Légende** : les lignes en tête du fichier, qui commencent par `#`, expliquent son contenu, sa lecture et l'interprétation des valeurs. Elles ne contiennent aucune virgule, pour rester dans la première colonne d'un tableur ; pandas les ignore avec `comment="#"`.
 
 Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes, les couleurs et le début de l'analyse sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
 

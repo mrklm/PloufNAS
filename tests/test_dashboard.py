@@ -200,6 +200,7 @@ class TestApi(unittest.TestCase):
         texte = self.export(periode="dates", du="2026-11-12", au="2026-11-12",
                             precision="10min").get_data(as_text=True)
         self.assertNotIn("vide_", texte)
+        self.assertIsNone(self.client.get("/api/analyse").get_json()["capteur2"])
 
     def test_second_capteur(self):
         self.ecrire_capteur2()
@@ -219,6 +220,10 @@ class TestApi(unittest.TestCase):
         self.assertIn("Vide technique", texte)
         self.assertEqual(self.client.get("/api/config").get_json()["nom_capteur2"],
                          "Vide technique")
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            c2 = self.client.get("/api/analyse").get_json()["capteur2"]
+        self.assertEqual(c2["stats"]["24h"]["hum"]["moy"], 81.0)
+        self.assertEqual(c2["risque"]["24h"]["duree_dessus"], 20 * 60)
 
     def test_seuil_vide_technique(self):
         r = self.post({"seuils": {"hum_vide_max": 75}}, auth("secret123"))

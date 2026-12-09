@@ -13,6 +13,9 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   le dashboard (valeurs et courbes en pointillés) et dans l'export CSV ; alertes d'humidité
   (seuil réglable, 80 % par défaut) et de perte des mesures
 - Arduino : avec deux capteurs, l'écran affiche une ligne par capteur (N et V)
+- Dashboard : second capteur dans les statistiques, carte « Vide technique » (durée au-dessus du
+  seuil d'humidité, marge avant condensation, eau dans l'air comparée à la niche) et
+  dépassements dans les événements ; affichage au choix dans les paramètres
 - Arduino : croquis de test du bus I2C (`arduino/test_i2c`), pour vérifier le câblage d'un
   second capteur SHT31 (adresse 0x45)
 - Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec

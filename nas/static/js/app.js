@@ -52,6 +52,7 @@ function enregistrerPrefs() {
         showDisks: document.getElementById('showDisks').checked,
         showCpu: document.getElementById('showCpu').checked,
         showAnalyse: document.getElementById('showAnalyse').checked,
+        capteur2: document.getElementById('affichageCapteur2').value,
         periode: periode,
         themeAleatoire: document.getElementById('themeAleatoire').checked,
         theme: document.getElementById('themeSelector').value
@@ -71,6 +72,9 @@ function appliquerPrefs() {
     if (typeof prefs.showDisks === 'boolean') document.getElementById('showDisks').checked = prefs.showDisks;
     if (typeof prefs.showCpu === 'boolean') document.getElementById('showCpu').checked = prefs.showCpu;
     if (typeof prefs.showAnalyse === 'boolean') document.getElementById('showAnalyse').checked = prefs.showAnalyse;
+    if (['deux', 'stats', 'carte'].includes(prefs.capteur2)) {
+        document.getElementById('affichageCapteur2').value = prefs.capteur2;
+    }
     if (Object.hasOwn(PERIODES, prefs.periode)) choisirPeriode(prefs.periode);
     document.getElementById('themeAleatoire').checked = !!prefs.themeAleatoire;
     return prefs;
@@ -316,6 +320,23 @@ function updateModeUI() {
         document.getElementById('gpuBlock').style.display =
             document.getElementById('showGpu').checked ? 'block' : 'none';
     }
+    majAffichageCapteur2();
+}
+
+// Second capteur : dans les statistiques (A), dans sa carte (C), ou les deux
+function choixCapteur2() {
+    const choix = document.getElementById('affichageCapteur2').value;
+    const present = !!(analyse && analyse.capteur2);
+    return { stats: present && choix !== 'carte', carte: present && choix !== 'stats' };
+}
+
+function majAffichageCapteur2() {
+    const analyseVisible = document.getElementById('showAnalyse').checked;
+    document.body.classList.toggle('avec-carte2', analyseVisible && choixCapteur2().carte);
+    if (analyse) {
+        renderStats();
+        renderCapteur2();
+    }
 }
 
 // ============================================================
@@ -357,6 +378,9 @@ function remplirFormulaire(data) {
         document.getElementById('nomCapteur2').textContent = nomsCapteurs[1];
         document.getElementById('labelSeuilHumVide').textContent =
             `Humidité max ${nomsCapteurs[1].toLowerCase()} :`;
+        document.getElementById('titreCapteur2').textContent = nomsCapteurs[1];
+        document.getElementById('titreReglageCapteur2').textContent =
+            `Second capteur (${nomsCapteurs[1].toLowerCase()})`;
     }
     const a = data.alertes_systeme || {};
     alertesSysteme = a;
@@ -596,7 +620,10 @@ function choisirPeriode(p) {
     document.querySelectorAll('#periodes button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.periode === p));
     });
-    if (analyse) renderStats();      // les statistiques suivent la période du graphique
+    if (analyse) {                   // les statistiques suivent la période du graphique
+        renderStats();
+        renderCapteur2();
+    }
 }
 
 // Second capteur : ses valeurs s'affichent dès qu'il a enregistré des mesures
@@ -740,29 +767,99 @@ function decrireTendance(ecart, g) {
     return `${ecart > 0 ? '▲ +' : '▼ −'}${formaterNombre(Math.abs(ecart))}\u00a0${g.uniteEcart} depuis hier`;
 }
 
-function renderStats() {
-    const s = analyse.stats[periode];
-    const nom = PERIODES[periode].nom;
-    document.getElementById('statsPeriode').textContent = 'Moyennes sur ' + nom;
-    document.getElementById('stats').replaceChildren(...GRANDEURS.map(g => {
+// Une ligne de la carte Statistiques : température et humidité d'un capteur
+function ligneStats(s, tendance) {
+    const ligne = creer('div', 'stats-ligne');
+    ligne.append(...GRANDEURS.map(g => {
         const bloc = creer('div');
         bloc.append(creer('div', '', g.nom),
                     creer('div', 'moyenne', (s ? formaterNombre(s[g.cle].moy) : '--') + '\u00a0' + g.unite));
         if (s) bloc.append(creer('div', 'detail',
             `de ${formaterNombre(s[g.cle].min)} à ${formaterNombre(s[g.cle].max)}\u00a0${g.unite}`));
-        if (analyse.tendance) bloc.append(creer('div', 'detail', decrireTendance(analyse.tendance[g.cle], g)));
+        if (tendance) bloc.append(creer('div', 'detail', decrireTendance(tendance[g.cle], g)));
         return bloc;
     }));
+    return ligne;
+}
 
-    // Période pas encore remplie (ou coupures) : la bulle dit ce que les chiffres couvrent
-    const mesures = !s ? `Aucune mesure sur ${nom}.`
+// Ce que les chiffres couvrent (période pas encore remplie, coupures)
+function couvertureMesures(s, nom) {
+    return !s ? `Aucune mesure sur ${nom}.`
         : s.couverture < 0.95 * s.duree ? `Mesures disponibles : ${formaterDureePrecise(s.couverture)} sur ${nom}.`
         : `Mesures complètes sur ${nom}.`;
+}
+
+function renderStats() {
+    const s = analyse.stats[periode];
+    const nom = PERIODES[periode].nom;
+    const deux = choixCapteur2().stats;
+    const zone = document.getElementById('stats');
+    document.getElementById('statsPeriode').textContent = 'Moyennes sur ' + nom;
+    zone.classList.toggle('deux-capteurs', deux);
+    if (deux) {
+        const c2 = analyse.capteur2;
+        zone.replaceChildren(
+            creer('div', 'capteur-titre', nomsCapteurs[0]), ligneStats(s, analyse.tendance),
+            creer('div', 'capteur-titre', nomsCapteurs[1]), ligneStats(c2.stats[periode], c2.tendance));
+    } else {
+        zone.replaceChildren(ligneStats(s, analyse.tendance));
+    }
+
+    const mesures = deux
+        ? [`${nomsCapteurs[0]} : ` + couvertureMesures(s, nom),
+           `${nomsCapteurs[1]} : ` + couvertureMesures(analyse.capteur2.stats[periode], nom)]
+        : [couvertureMesures(s, nom)];
     document.getElementById('statsNote').replaceChildren(
-        creer('div', '', mesures),
+        ...mesures.map(m => creer('div', '', m)),
         creer('div', '', analyse.tendance
             ? '« Depuis hier » : dernière heure comparée à la même heure la veille.'
             : 'Pas assez de mesures pour comparer avec hier.'));
+}
+
+// Carte du second capteur : ce que les courbes ne montrent pas
+function renderCapteur2() {
+    if (!choixCapteur2().carte) return;
+    const nom = PERIODES[periode].nom;
+    const r = analyse.capteur2.risque[periode];
+    const s = analyse.capteur2.stats[periode];
+    document.getElementById('capteur2Periode').textContent =
+        !s ? 'Aucune mesure sur ' + nom
+        : s.couverture < 0.95 * s.duree ? `Sur ${nom} (mesuré : ${formaterDureePrecise(s.couverture)})`
+        : 'Sur ' + nom;
+    const ligne = document.getElementById('capteur2Risque');
+    const eau = document.getElementById('capteur2Eau');
+    if (!r) {
+        ligne.replaceChildren();
+        eau.replaceChildren();
+        return;
+    }
+    const seuil = r.seuil.toLocaleString('fr-FR');
+    const humidite = creer('div');
+    humidite.append(creer('div', '', '💧 Humidité'),
+        creer('div', 'moyenne', formaterNombre(r.hum_moy) + '\u00a0%'),
+        creer('div', 'detail', r.duree_dessus > 0
+            ? `au-dessus de ${seuil}\u00a0% pendant ${formaterDureePrecise(r.duree_dessus)}`
+            : `jamais au-dessus de ${seuil}\u00a0%`));
+    const condensation = creer('div');
+    condensation.append(creer('div', '', '❄️ Condensation'),
+        creer('div', 'moyenne', formaterNombre(r.marge_min) + '\u00a0°C'),
+        creer('div', 'detail', 'marge minimale'),
+        creer('div', 'detail', `point de rosée moyen ${formaterNombre(r.rosee_moy)}\u00a0°C`));
+    ligne.replaceChildren(humidite, condensation);
+
+    // Eau dans l'air : écart sous la précision du capteur (≈ 0,3 g/m³) = « comme »
+    const texte = creer('div');
+    if (r.eau_principal == null) {
+        texte.textContent = `Eau dans l'air : ${formaterNombre(r.eau)}\u00a0g/m³`;
+    } else {
+        const ecart = r.eau - r.eau_principal;
+        const reference = 'la ' + nomsCapteurs[0].toLowerCase();
+        texte.textContent = 'Eau dans l\'air : '
+            + (Math.abs(ecart) < 0.3 ? 'comme ' : ecart > 0 ? 'plus que ' : 'moins que ') + reference;
+    }
+    const detail = creer('div', 'detail', r.eau_principal == null ? ''
+        : `${formaterNombre(r.eau)}\u00a0g/m³ contre ${formaterNombre(r.eau_principal)}`);
+    eau.replaceChildren(texte, detail);
 }
 
 const NB_EVENEMENTS_AFFICHES = 3;     // les suivants sont dans la bulle de l'icône
@@ -770,7 +867,8 @@ const NB_EVENEMENTS_AFFICHES = 3;     // les suivants sont dans la bulle de l'ic
 function creerEvenement(e, avecSeuil) {
     const li = creer('li');
     const titre = creer('div', '', e.type === 'coupure' ? '🔌 Aucune mesure'
-        : e.type === 'temp' ? '🌡️ Température élevée' : '💧 Humidité élevée');
+        : e.type === 'temp' ? '🌡️ Température élevée'
+        : e.type === 'hum2' ? `💧 Humidité élevée (${nomsCapteurs[1].toLowerCase()})` : '💧 Humidité élevée');
     if (e.en_cours) titre.append(creer('span', 'en-cours', 'en cours'));
     // "2026-12-02 20:01:00" → "02/12 à 20:01"
     const details = [`${e.debut.slice(8, 10)}/${e.debut.slice(5, 7)} à ${e.debut.slice(11, 16)}`,
@@ -797,7 +895,7 @@ async function updateAnalyse() {
         const res = await fetch('/api/analyse');
         if (!res.ok) throw new Error('Erreur ' + res.status);
         analyse = await res.json();
-        renderStats();
+        majAffichageCapteur2();         // affiche aussi les statistiques et la carte
         renderEvenements(analyse.evenements);
     } catch (e) { console.error('Erreur analyse :', e); }
 }

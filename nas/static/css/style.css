@@ -99,9 +99,17 @@ body {
 .carte .name { font-weight: bold; font-size: 0.95em; margin: 4px 0 0; color: var(--accent); }
 .carte .sous-titre { font-size: 0.85em; opacity: 0.8; }
 
-.stats { display: flex; justify-content: center; margin-top: 12px; }
-.stats > div { flex: 0 1 150px; padding: 0 8px; }
-.stats > div + div { border-left: 1px solid var(--bg); }
+.stats { margin-top: 12px; }
+.stats-ligne { display: flex; justify-content: center; }
+.stats-ligne > div { flex: 0 1 150px; padding: 0 8px; }
+.stats-ligne > div + div { border-left: 1px solid var(--bg); }
+/* Deux capteurs dans la carte Statistiques : chiffres un peu plus petits */
+.stats .capteur-titre { font-size: 0.8em; font-weight: bold; opacity: 0.8; margin: 2px 0 4px; }
+.stats .capteur-titre:not(:first-child) { margin-top: 10px; }
+.stats.deux-capteurs .moyenne { font-size: 1.35em; }
+/* Carte du second capteur (rangée du bas) */
+.carte-capteur2 .eau { margin-top: 10px; font-size: 0.9em; }
+.carte-capteur2 .eau .detail { opacity: 0.85; }
 .stats .moyenne { font-size: 1.7em; font-weight: bold; margin: 2px 0; white-space: nowrap; }
 .stats .detail { font-size: 0.9em; opacity: 0.85; line-height: 1.5; }
 
@@ -201,6 +209,9 @@ body.mode-full .bottom-row {
     align-items: stretch;
 }
 body.mode-full .disks { grid-column: span 2; }
+/* Carte du second capteur : sous les statistiques, les disques gardent la première colonne */
+body.mode-full:not(.avec-carte2) .carte-capteur2 { display: none; }
+body.mode-full.avec-carte2 .disks { grid-column: span 1; }
 body.mode-full .disks { margin-bottom: 0; }
 body.mode-full .system { margin-bottom: 0; }
 
@@ -295,6 +306,7 @@ body.mode-full .system { margin-bottom: 0; }
     body.mode-full .ambiance { grid-column: 1 / -1; }
     body.mode-full .bottom-row { grid-template-columns: minmax(0, 1fr) 200px; }
     body.mode-full .disks { grid-column: auto; }
+    body.mode-full.avec-carte2 .disks { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
     body { min-width: auto; }

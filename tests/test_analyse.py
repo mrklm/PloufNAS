@@ -176,5 +176,39 @@ class TestSecondCapteur(unittest.TestCase):
         self.assertFalse([l for l in legende if "," in l])
 
 
+class TestCarteCapteur2(unittest.TestCase):
+    SEUILS = dict(SEUILS, hum_vide_max=80.0)
+
+    def test_risque(self):
+        vide = serie([12.0] * 60, hum=81.0) + serie([12.0] * 60, debut=T0 + 60 * MIN, hum=79.0)
+        niche = serie([16.0] * 120, hum=60.0)
+        r = analyse.risque(vide, niche, T0 + 119 * MIN, analyse.JOUR, 80.0)
+        self.assertEqual(r["duree_dessus"], 60 * MIN)
+        self.assertEqual(r["hum_moy"], 80.0)
+        self.assertAlmostEqual(r["marge_min"], 12.0 - analyse.point_de_rosee(12.0, 81.0), places=0)
+        self.assertEqual((r["eau"], r["eau_principal"]), (8.5, 8.2))   # 12 °C à 80 % contre 16 °C à 60 %
+        self.assertIsNone(analyse.risque([], niche, T0, analyse.JOUR, 80.0))
+        self.assertIsNone(analyse.risque(vide, [], T0 + 119 * MIN, analyse.JOUR, 80.0)["eau_principal"])
+
+    def test_evenement_humidite_du_second_capteur(self):
+        niche = serie([20.0] * 30)
+        vide = serie([12.0] * 30, hum=79.0)[:10] + serie([12.0] * 20, debut=T0 + 10 * MIN, hum=85.0)
+        evts = analyse.evenements(niche, T0 + 29 * MIN, self.SEUILS, vide)
+        self.assertEqual([(e["type"], e["en_cours"]) for e in evts], [("hum2", True)])
+        self.assertEqual(evts[0]["pic"], 85.0)
+        # Niche muette : seuls ses propres événements sont clos, pas celui du second capteur
+        vide_long = vide + serie([12.0] * 30, debut=T0 + 30 * MIN, hum=85.0)
+        evts = analyse.evenements(niche, T0 + 59 * MIN, self.SEUILS, vide_long)
+        self.assertEqual({e["type"]: e["en_cours"] for e in evts}, {"hum2": True, "coupure": True})
+
+    def test_analyser(self):
+        niche = serie([20.0] * 30)
+        self.assertIsNone(analyse.analyser(niche, T0 + 29 * MIN, self.SEUILS)["capteur2"])
+        c2 = analyse.analyser(niche, T0 + 29 * MIN, self.SEUILS, serie([12.0] * 30, hum=81.0))["capteur2"]
+        self.assertEqual(c2["stats"]["30min"]["hum"]["moy"], 81.0)
+        self.assertEqual(c2["risque"]["24h"]["duree_dessus"], 30 * MIN)
+        self.assertEqual(c2["risque"]["24h"]["seuil"], 80.0)
+
+
 if __name__ == "__main__":
     unittest.main()

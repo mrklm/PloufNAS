@@ -343,7 +343,8 @@ def api_analyse():
     except config.ConfigInvalide as e:
         return erreur(f"Configuration invalide sur le NAS : {e}", 500)
     maintenant = time.time()
-    return jsonify(analyse.analyser(mesures_analysees(cfg, maintenant), maintenant, cfg["seuils"]))
+    return jsonify(analyse.analyser(mesures_analysees(cfg, maintenant), maintenant, cfg["seuils"],
+                                    mesures_analysees(cfg, maintenant, capteur2=True)))
 
 
 @app.route("/api/export")

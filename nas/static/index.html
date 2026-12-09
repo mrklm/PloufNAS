@@ -82,6 +82,13 @@
     <!-- Rangée du bas : disques + CPU/GPU -->
     <div class="bottom-row" id="bottomRow">
         <div class="disks" id="disksBlock"></div>
+        <!-- Second capteur : risque de moisissure et de condensation -->
+        <div class="carte carte-capteur2" id="carteCapteur2">
+            <h2 class="name" id="titreCapteur2">Vide technique</h2>
+            <div class="sous-titre" id="capteur2Periode"></div>
+            <div class="stats"><div class="stats-ligne" id="capteur2Risque"></div></div>
+            <div class="eau" id="capteur2Eau"></div>
+        </div>
         <div class="system" id="systemBlock">
             <div class="block" id="cpuBlock">
                 <img src="static/img/CPU.png" alt="CPU">
@@ -281,6 +288,19 @@
                 </div>
             </div>
 
+            <!-- Second capteur : affichage seulement (propre à ce navigateur) -->
+            <div class="section">
+                <h3 id="titreReglageCapteur2">Second capteur (vide technique)</h3>
+                <label>Afficher :
+                    <select id="affichageCapteur2">
+                        <option value="deux" selected>Statistiques et carte dédiée</option>
+                        <option value="stats">Dans les statistiques seulement</option>
+                        <option value="carte">Carte dédiée seulement</option>
+                    </select>
+                </label>
+                <div class="hint">Mode complet. Sans effet tant que le second capteur n'a rien enregistré.</div>
+            </div>
+
             <!-- 7. Thème (en bas) -->
             <div class="section">
                 <h3>Thème</h3>
@@ -340,6 +360,11 @@
                     <li>Événements récents (mode complet) : les 3 derniers des 30 derniers jours.
                         Les dépassements sont recherchés avec les seuils actuels, et une coupure
                         est signalée après 15 minutes sans mesure.</li>
+                    <li>Second capteur (vide technique), s'il est branché : ses valeurs s'ajoutent
+                        aux statistiques, et une carte en bas indique combien de temps l'humidité a
+                        dépassé son seuil, la marge avant condensation (écart entre la température
+                        et le point de rosée) et l'eau contenue dans l'air comparée à la niche.
+                        Paramètres › Second capteur : statistiques, carte, ou les deux.</li>
                     <li>Placez le curseur sur l'icône d'une de ces deux cartes (ou touchez-la) pour
                         voir la durée réellement mesurée ou les 10 derniers événements.</li>
                     <li>💤 : disque en veille, dernière valeur connue (PloufNAS ne le réveille jamais).

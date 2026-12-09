@@ -447,6 +447,14 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 - **Statistiques** : moyenne, minimum et maximum sur la période choisie pour le graphique, et écart « depuis hier » (moyenne de la dernière heure, comparée à la même heure la veille). « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité. Placez le curseur sur l'icône (ou touchez-la) pour voir la durée réellement mesurée.
 - **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
 
+**Second capteur** (s'il est [branché](#second-capteur-optionnel)) : ses valeurs s'affichent avec celles de la niche dans les **Statistiques**, et une carte **Vide technique** dans la rangée du bas résume, sur la période du graphique :
+
+- **Humidité** : moyenne, et durée passée au-dessus de son seuil (`seuils.hum_vide_max`) : le risque de moisissure dépend surtout de la durée.
+- **Condensation** : la plus petite marge entre la température et le point de rosée (0 °C = condensation), et le point de rosée moyen.
+- **Eau dans l'air** : humidité absolue comparée à celle de la niche (« comme », « plus que » ou « moins que », à 0,3 g/m³ près, la précision du capteur). Plus d'eau que dans la niche : elle vient sans doute du mur.
+
+Les dépassements de son seuil d'humidité apparaissent aussi dans **Événements récents**. **⚙️ Paramètres → Second capteur** choisit l'affichage : statistiques et carte (par défaut), statistiques seulement ou carte seulement (propre à chaque navigateur).
+
 Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
 
 **Export des données** (⚙️ Paramètres, sans mot de passe) : télécharge un fichier CSV standard (virgule comme séparateur, point décimal, UTF-8).

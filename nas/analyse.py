@@ -107,22 +107,41 @@ def _depassements(mesures, nom, i, seuil, hysteresis):
     return evenements
 
 
-def evenements(mesures, maintenant, seuils):
-    """Derniers dépassements de seuil et coupures de mesures, le plus récent d'abord."""
-    if not mesures:
-        return []
-    liste = (_depassements(mesures, "temp", 1, seuils["temp_max"], seuils["temp_hysteresis"])
-             + _depassements(mesures, "hum", 2, seuils["hum_max"], seuils["hum_hysteresis"]))
-    for avant, apres in zip(mesures, mesures[1:]):
-        if apres[0] - avant[0] > DELAI_COUPURE:
-            liste.append({"type": "coupure", "debut": avant[0], "fin": apres[0]})
+def _clore_si_muet(liste, mesures, maintenant):
+    """Capteur muet depuis DELAI_COUPURE : ses événements en cours s'arrêtent à sa dernière
+    mesure (on ne sait pas ce qui s'est passé ensuite). Retourne cette dernière mesure, ou None."""
     derniere = mesures[-1][0]
-    if maintenant - derniere > DELAI_COUPURE:
-        for e in liste:
-            if e["fin"] is None:
-                e["fin"] = derniere
-        liste.append({"type": "coupure", "debut": derniere, "fin": None})
+    if maintenant - derniere <= DELAI_COUPURE:
+        return None
+    for e in liste:
+        if e["fin"] is None:
+            e["fin"] = derniere
+    return derniere
 
+
+def evenements(mesures, maintenant, seuils, mesures2=None):
+    """Derniers dépassements de seuil et coupures de mesures, le plus récent d'abord.
+
+    mesures2 : second capteur, dont seuls les dépassements d'humidité sont repris (« hum2 »).
+    """
+    liste = []
+    if mesures2:
+        liste = _depassements(mesures2, "hum2", 2, seuils["hum_vide_max"], seuils["hum_hysteresis"])
+        _clore_si_muet(liste, mesures2, maintenant)
+    if mesures:
+        principal = (_depassements(mesures, "temp", 1, seuils["temp_max"], seuils["temp_hysteresis"])
+                     + _depassements(mesures, "hum", 2, seuils["hum_max"], seuils["hum_hysteresis"]))
+        for avant, apres in zip(mesures, mesures[1:]):
+            if apres[0] - avant[0] > DELAI_COUPURE:
+                principal.append({"type": "coupure", "debut": avant[0], "fin": apres[0]})
+        derniere = _clore_si_muet(principal, mesures, maintenant)
+        if derniere is not None:
+            principal.append({"type": "coupure", "debut": derniere, "fin": None})
+        liste += principal
+    return _finaliser(liste, maintenant)
+
+
+def _finaliser(liste, maintenant):
     # Ce qui est en cours passe en premier, même commencé il y a longtemps
     liste.sort(key=lambda e: (e["fin"] is None, e["debut"]), reverse=True)
     return [dict(e, debut=texte_heure(e["debut"]), en_cours=e["fin"] is None,
@@ -130,13 +149,44 @@ def evenements(mesures, maintenant, seuils):
             for e in liste[:NB_EVENEMENTS]]
 
 
-def analyser(mesures, maintenant, seuils):
+def risque(mesures2, mesures, maintenant, duree, seuil_hum):
+    """Carte du second capteur : durée au-dessus du seuil d'humidité, marge avant
+    condensation, et eau dans l'air comparée au capteur principal. None sans mesure."""
+    fenetre = depuis(mesures2, maintenant - duree, maintenant)
+    if not fenetre:
+        return None
+    rosees = [point_de_rosee(t, h) for _, t, h in fenetre]
+    principal = depuis(mesures, maintenant - duree, maintenant)
     return {
+        "hum_moy": round(_moyenne([h for _, _, h in fenetre]), 1),
+        "duree_dessus": sum(INTERVALLE_MESURES for _, _, h in fenetre if h > seuil_hum),
+        "seuil": seuil_hum,
+        "marge_min": round(min(t - r for (_, t, _), r in zip(fenetre, rosees)), 1),
+        "rosee_moy": round(_moyenne(rosees), 1),
+        "eau": round(_moyenne([humidite_absolue(t, h) for _, t, h in fenetre]), 1),
+        "eau_principal": (round(_moyenne([humidite_absolue(t, h) for _, t, h in principal]), 1)
+                          if principal else None),
+    }
+
+
+def analyser(mesures, maintenant, seuils, mesures2=None):
+    """mesures2 : second capteur, ou None s'il n'existe pas."""
+    resultat = {
         "stats": {nom: statistiques(mesures, maintenant, duree)
                   for nom, duree in PERIODES_STATS.items()},
         "tendance": tendance(mesures, maintenant),
-        "evenements": evenements(mesures, maintenant, seuils),
+        "evenements": evenements(mesures, maintenant, seuils, mesures2),
+        "capteur2": None,
     }
+    if mesures2 is not None:
+        resultat["capteur2"] = {
+            "stats": {nom: statistiques(mesures2, maintenant, duree)
+                      for nom, duree in PERIODES_STATS.items()},
+            "tendance": tendance(mesures2, maintenant),
+            "risque": {nom: risque(mesures2, mesures, maintenant, duree, seuils["hum_vide_max"])
+                       for nom, duree in PERIODES_STATS.items()},
+        }
+    return resultat
 
 
 def courbe(mesures, maintenant, periode, mesures2=None):

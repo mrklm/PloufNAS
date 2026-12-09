@@ -76,13 +76,66 @@ class TestAnalyserLigne(unittest.TestCase):
         self.assertIsNone(mc.analyser_ligne(b"DATA,a,b\n"))
 
 
-class TestLireDerniereValeur(unittest.TestCase):
+class TestLireDernieresValeurs(unittest.TestCase):
     def test_garde_la_derniere_ligne_valide(self):
         port = PortFactice([b"DATA,20.0,40.0\n", b"DATA,21.0,41.0\n", b"DATA,22.0,4"])
-        self.assertEqual(mc.lire_derniere_valeur(port), (21.0, 41.0))
+        self.assertEqual(mc.lire_dernieres_valeurs(port), ((21.0, 41.0), None))
 
     def test_buffer_vide(self):
-        self.assertIsNone(mc.lire_derniere_valeur(PortFactice([])))
+        self.assertEqual(mc.lire_dernieres_valeurs(PortFactice([])), (None, None))
+
+    def test_deux_capteurs(self):
+        port = PortFactice([b"DATA,20.0,40.0\n", b"S2,15.0,81.0\n", b"S2,ERR,read,130\n",
+                            b"S2 : second SHT31 (0x45) initialise.\n", b"ERR,nan\n"])
+        self.assertEqual(mc.lire_dernieres_valeurs(port), ("ERR", "ERR"))
+        port = PortFactice([b"S2,ERR,init\n", b"S2,15.0,81.0\n", b"DATA,20.0,40.0\n"])
+        self.assertEqual(mc.lire_dernieres_valeurs(port), ((20.0, 40.0), (15.0, 81.0)))
+
+
+class TestLigneCapteur2(unittest.TestCase):
+    def test_lignes(self):
+        self.assertEqual(mc.analyser_ligne_capteur2(b"S2,15.2,81.0\r\n"), (15.2, 81.0))
+        self.assertEqual(mc.analyser_ligne_capteur2(b"S2,ERR,init\n"), "ERR")
+        self.assertIsNone(mc.analyser_ligne_capteur2(b"S2,15.2,8"))         # tronquée
+        self.assertIsNone(mc.analyser_ligne_capteur2(b"S2,15.2,180.0\n"))  # hors plage
+        self.assertIsNone(mc.analyser_ligne_capteur2(b"DATA,15.2,81.0\n"))
+
+    def test_ancienne_version_ignore_le_second_capteur(self):
+        # Compatibilité : le script d'avant ne lisait que DATA et ERR
+        self.assertIsNone(mc.analyser_ligne(b"S2,15.2,81.0\n"))
+        self.assertIsNone(mc.analyser_ligne(b"S2,ERR,init\n"))
+
+
+class TestSurveillanceCapteur2(unittest.TestCase):
+    def nouvelle(self, connu):
+        notif, horloge = NotifierFactice(), HorlogeFactice()
+        return mc.SurveillanceCapteur2(connu, notifier=notif, horloge=horloge), notif, horloge
+
+    def test_jamais_vu_pas_d_alerte(self):
+        s, notif, horloge = self.nouvelle(connu=False)
+        horloge.t += 3600
+        s.verifier_silence()
+        self.assertEqual(notif.titres, [])
+
+    def test_connu_puis_muet(self):
+        s, notif, horloge = self.nouvelle(connu=True)
+        horloge.t += mc.DELAI_SANS_DONNEES + 1
+        s.verifier_silence()
+        s.verifier_silence()
+        s.enregistrer_mesure(15.0, 70.0)
+        s.verifier_silence()
+        self.assertEqual(notif.titres, ["[URGENT] Plus de donnees du vide technique",
+                                        "[OK] Capteur du vide technique operationnel"])
+
+    def test_humidite(self):
+        s, notif, _ = self.nouvelle(connu=False)
+        with mock.patch.object(mc, "HUM_VIDE_MAX", 80.0), mock.patch.object(mc, "HUM_HYSTERESIS", 2.0):
+            s.enregistrer_mesure(15.0, 81.0)
+            s.enregistrer_mesure(15.0, 79.0)      # hystérésis : toujours en alerte
+            s.enregistrer_mesure(15.0, 77.5)
+        self.assertEqual(notif.titres, ["[ALERTE] Humidite vide technique",
+                                        "[OK] Humidite vide technique revenue a la normale"])
+        self.assertTrue(s.connu)
 
 
 class TestSeuils(unittest.TestCase):
@@ -215,9 +268,8 @@ class TestEcriture(unittest.TestCase):
     def test_ecrire_csv_cree_l_entete(self):
         with tempfile.TemporaryDirectory() as d:
             chemin = os.path.join(d, "climat.csv")
-            with mock.patch.object(mc, "fichier_log", chemin):
-                mc.ecrire_csv("2026-11-12 10:00:00", 22.4, 47.2)
-                mc.ecrire_csv("2026-11-12 10:01:00", 22.5, 47.0)
+            mc.ecrire_csv(chemin, "2026-11-12 10:00:00", 22.4, 47.2)
+            mc.ecrire_csv(chemin, "2026-11-12 10:01:00", 22.5, 47.0)
             with open(chemin) as f:
                 contenu = f.read()
         self.assertEqual(contenu, mc.ENTETE_CSV
@@ -225,9 +277,31 @@ class TestEcriture(unittest.TestCase):
                          + "2026-11-12 10:01:00,22.5,47.0\n")
 
     def test_dossier_absent_leve_oserror(self):
-        with mock.patch.object(mc, "fichier_log", "/chemin/inexistant/climat.csv"):
-            with self.assertRaises(OSError):
-                mc.ecrire_csv("2026-11-12 10:00:00", 22.4, 47.2)
+        with self.assertRaises(OSError):
+            mc.ecrire_csv("/chemin/inexistant/climat.csv", "2026-11-12 10:00:00", 22.4, 47.2)
+
+    def test_deux_capteurs_meme_horodatage(self):
+        s, notif, _ = nouvelle_surveillance()
+        with tempfile.TemporaryDirectory() as d:
+            c1, c2 = os.path.join(d, "climat.csv"), os.path.join(d, "vide.csv")
+            with mock.patch.object(mc, "fichier_log", c1), mock.patch.object(mc, "fichier_log2", c2):
+                mc.ecrire_mesures({c1: (20.0, 60.0), c2: (15.0, 81.0)}, s)
+                mc.ecrire_mesures({c2: (15.1, 80.0)}, s)       # capteur principal muet
+            l1 = open(c1).read().splitlines()
+            l2 = open(c2).read().splitlines()
+        self.assertEqual((len(l1), len(l2)), (2, 3))
+        self.assertEqual(l1[1].split(",")[0], l2[1].split(",")[0])
+        self.assertEqual(l2[2].split(",")[1:], ["15.1", "80.0"])
+        self.assertEqual(notif.titres, [])
+
+    def test_un_seul_bilan_d_ecriture(self):
+        s, notif, _ = nouvelle_surveillance()
+        with tempfile.TemporaryDirectory() as d:
+            c1 = os.path.join(d, "climat.csv")
+            c2 = "/chemin/inexistant/vide.csv"
+            for _ in range(3):
+                mc.ecrire_mesures({c1: (20.0, 60.0), c2: (15.0, 81.0)}, s)
+        self.assertEqual(notif.titres, ["[URGENT] Ecriture CSV impossible"])
 
 
 class TestRechargementConfig(unittest.TestCase):
@@ -236,8 +310,8 @@ class TestRechargementConfig(unittest.TestCase):
         self.chemin = os.path.join(self.dossier.name, "config.json")
         # Sauvegarde des variables globales modifiées par appliquer_config()
         self.sauvegarde = {k: getattr(mc, k) for k in (
-            "port_serie", "fichier_log", "NTFY_URL", "NTFY_JETON", "TEMP_MAX", "HUM_MAX",
-            "TEMP_HYSTERESIS", "HUM_HYSTERESIS")}
+            "port_serie", "fichier_log", "fichier_log2", "NTFY_URL", "NTFY_JETON", "TEMP_MAX",
+            "HUM_MAX", "HUM_VIDE_MAX", "TEMP_HYSTERESIS", "HUM_HYSTERESIS")}
         self.patch = mock.patch.object(mc.config, "CHEMIN_CONFIG", self.chemin)
         self.patch.start()
 

@@ -62,6 +62,7 @@ DEFAUTS = {
         "hum_max": 80.0,
         "temp_hysteresis": 1.0,
         "hum_hysteresis": 2.0,
+        "hum_vide_max": 80.0,             # second capteur (vide technique) : moisissure au-delà
     },
     "alertes_systeme": {
         "cpu": {"enabled": True, "threshold": 75},
@@ -85,6 +86,7 @@ PLAGES_SEUILS = {
     "hum_max": (1.0, 100.0),
     "temp_hysteresis": (0.0, 10.0),
     "hum_hysteresis": (0.0, 20.0),
+    "hum_vide_max": (1.0, 100.0),
 }
 PLAGE_ALERTES_SYSTEME = (20, 120)        # °C
 RE_COULEUR = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -387,6 +389,17 @@ def chemin_csv(config, dossier=None):
     return os.path.join(dossier, config["fichier_csv"])
 
 
+# Second capteur (adresse 0x45), facultatif : ses mesures vont dans un fichier à part,
+# au même format, à côté du CSV principal.
+NOM_CAPTEUR1 = "Niche"            # affiché seulement quand le second capteur existe
+NOM_CAPTEUR2 = "Vide technique"
+FICHIER_CSV2 = "vide.csv"
+
+
+def chemin_csv2(config, dossier=None):
+    return os.path.join(os.path.dirname(chemin_csv(config, dossier)), FICHIER_CSV2)
+
+
 def vue_publique(config):
     """Ce que le navigateur a le droit de voir (ni l'URL ntfy, ni le jeton, ni le hash)."""
     return {
@@ -394,6 +407,8 @@ def vue_publique(config):
         "alertes_systeme": config["alertes_systeme"],
         "couleurs": config["couleurs"],
         "analyse": config["analyse"],
+        "nom_capteur1": NOM_CAPTEUR1,
+        "nom_capteur2": NOM_CAPTEUR2,
         "mot_de_passe_defini": bool(config["mot_de_passe_hash"]),
     }
 

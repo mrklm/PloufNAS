@@ -88,6 +88,7 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 
 - 1x Arduino (Uno, Nano ou compatible)
 - 1x Capteur de température et d'humidité **SHT31** (interface I2C)
+- 1x Second capteur SHT31 (**optionnel**, voir [Second capteur](#second-capteur-optionnel)) : un autre endroit à surveiller, par exemple derrière une isolation
 - 1x Écran LCD I2C 16x2 (**optionnel** : affiche la température et l'humidité sur place, pratique quand on est à côté du NAS)
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
@@ -123,6 +124,25 @@ Le Nano n'a qu'une broche A4 et une broche A5 : les fils SDA du capteur et de l'
 - Les broches AD et AL du SHT31 restent non connectées : le capteur garde son adresse I2C par défaut, `0x44`.
 - **Sans écran**, ne branchez que le SHT31 : le croquis reste le même, il n'y a rien à modifier.
 - L'écran est attendu à l'adresse `0x3F`. S'il reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
+### Second capteur (optionnel)
+
+Un second SHT31 se branche **sur les mêmes fils** que le premier (bus I2C partagé), à une condition : il doit avoir une autre adresse. Reliez sa broche **AD à son propre VIN** (3,3 V, jamais 5 V) : il passe en `0x45`, le premier reste en `0x44`.
+
+| Composant | Broche | Arduino Uno R3 | Arduino Nano |
+| :--- | :--- | :--- | :--- |
+| **SHT31 n°2** | VIN | 3.3V (avec le premier capteur) | 3V3 |
+| | GND | GND | GND |
+| | SCL (`SCL/T`) | SCL ou A5 | A5 |
+| | SDA (`SAA/RH`) | SDA ou A4 | A4 |
+| | **AD** | **VIN de ce capteur** | **VIN de ce capteur** |
+
+- **Câble** : jusqu'à 3 m environ (le bus tourne à 50 kHz). Utilisez des paires torsadées, par exemple un câble Ethernet : SCL avec GND sur une paire, SDA avec VIN sur une autre.
+- **Nom** : il s'appelle « Vide technique » dans PloufNAS, et le premier « Niche » (`NOM_CAPTEUR2` et `NOM_CAPTEUR1` dans `config.py`).
+- **Écran** : tant que le second capteur n'a jamais répondu, l'affichage reste celui d'origine (`T:` / `H:`). Dès qu'il répond, une ligne par capteur : `N 18.3C  62.1%` puis `V 12.2C  81.0%`.
+- **Mesures** : enregistrées dans `vide.csv`, au même format et à côté de `climat.csv`. Elles s'affichent dans le dashboard (valeurs encadrées en pointillés, courbes en pointillés) et s'ajoutent à l'export CSV.
+- **Alertes** : humidité au-dessus de `seuils.hum_vide_max` (80 % par défaut : au-delà pendant des jours, risque de moisissure), et plus aucune mesure de ce capteur depuis 15 minutes. Cette dernière alerte n'existe que si `vide.csv` existe : pour retirer définitivement le second capteur, supprimez ce fichier (ou renommez-le).
+- **Sans second capteur**, rien ne change : le croquis le cherche toutes les 30 secondes sans gêner le premier.
+
 - **Tester le câblage** : le croquis `arduino/test_i2c/test_i2c.ino` liste les composants présents sur le bus I2C et lit les capteurs en `0x44` et `0x45` toutes les 2 secondes, en comptant les erreurs (moniteur série à 9600 bauds). C'est un croquis de test : PloufNAS ne reçoit aucune mesure tant qu'il est en place, retéléversez ensuite `sht31_nas_monitor.ino`.
 
 ---
@@ -433,7 +453,7 @@ Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des 
 
 - **Période** : 24 h, 7 jours, 30 jours, tout l'historique ou deux dates au choix ; la case « Ignorer les mesures avant le début de l'analyse » (cochée par défaut) applique la date réglée ci-dessus.
 - **Précision** : chaque mesure (1 min), ou moyennes par 10 min (par défaut), par heure ou par jour, en heure locale du NAS. Une période sans mesure n'a pas de ligne.
-- **Colonnes** : `date`, `temperature_c`, `humidite_pct`, `humidite_absolue_g_m3` et `point_de_rosee_c`. Les deux dernières sont calculées à partir de la température et de l'humidité (formule de Magnus) : l'humidité absolue montre si de l'eau entre dans l'air, le point de rosée indique le risque de condensation.
+- **Colonnes** : `date`, `temperature_c`, `humidite_pct`, `humidite_absolue_g_m3` et `point_de_rosee_c`, puis les mêmes préfixées par `vide_` si le [second capteur](#second-capteur-optionnel) a mesuré pendant la période. Les deux dernières sont calculées à partir de la température et de l'humidité (formule de Magnus) : l'humidité absolue montre si de l'eau entre dans l'air, le point de rosée indique le risque de condensation.
 - **Légende** : les lignes en tête du fichier, qui commencent par `#`, expliquent son contenu, sa lecture et l'interprétation des valeurs. Elles ne contiennent aucune virgule, pour rester dans la première colonne d'un tableur ; pandas les ignore avec `comment="#"`.
 
 Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes, les couleurs et le début de l'analyse sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.
@@ -447,6 +467,8 @@ Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre �
 | `[OK] Monitoring climatique demarre` | au démarrage du collecteur (retentée tant que ntfy n'est pas joignable) |
 | `[ALERTE] Temperature NAS` / `[ALERTE] Humidite NAS` | une mesure dépasse le seuil |
 | `[URGENT] Plus de donnees du capteur` | aucune mesure valide depuis 15 minutes |
+| `[ALERTE] Humidite vide technique` | [second capteur](#second-capteur-optionnel) : humidité au-dessus de son seuil |
+| `[URGENT] Plus de donnees du vide technique` | second capteur : aucune mesure depuis 15 minutes (seulement s'il a déjà enregistré des mesures) |
 | `[URGENT] Ecriture CSV impossible` | le fichier CSV ne peut plus être écrit (volume non monté…) |
 | CPU, disques, SMART, disque qui n'est plus détecté | voir [Alertes système](#alertes-système) |
 | `[URGENT] Erreur du script monitoring` | le collecteur s'arrête sur une erreur inattendue (systemd le relance) |
@@ -589,6 +611,7 @@ Paramètres (`seuils.*` et `analyse.*` dans `reglages/reglages.json`, `ntfy_*` d
 | `seuils.hum_max` | Seuil d'humidité (%) | `80.0` |
 | `seuils.temp_hysteresis` | Écart sous le seuil avant le retour à la normale (température) | `1.0` (°C) |
 | `seuils.hum_hysteresis` | Écart sous le seuil avant le retour à la normale (humidité) | `2.0` (%) |
+| `seuils.hum_vide_max` | Seuil d'humidité du [second capteur](#second-capteur-optionnel) (%) | `80.0` |
 | `analyse.debut` | Les mesures antérieures sont ignorées par l'analyse (`AAAA-MM-JJTHH:MM`, heure du NAS) | vide (tout l'historique) |
 | `ntfy_url` | URL ntfy + topic | `http://localhost:8080/VOTRE-TOPIC` |
 | `ntfy_jeton` | Jeton d'accès ntfy, à enregistrer avec `sudo python3 config.py --jeton-ntfy` (facultatif) | vide (pas d'authentification) |
@@ -878,6 +901,7 @@ Le script n'envoie une notification **qu'aux transitions** :
 - Le dashboard signale les mesures périmées au bout de 5 minutes (`DELAI_MESURES_A_JOUR` dans `dashboard.py`). L'âge de la dernière mesure est calculé par le NAS, avec l'horloge qui a horodaté le CSV.
 - Les lignes série tronquées ou les valeurs hors plage sont ignorées.
 - L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
+- Le second capteur envoie ses propres lignes (`S2,<temp>,<hum>` ou `S2,ERR,...`), ignorées par les versions précédentes du collecteur : le croquis et le NAS peuvent être mis à jour dans n'importe quel ordre.
 - Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
 - Les préférences d'affichage (mode, composants, période du graphique, dernier thème choisi) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
 

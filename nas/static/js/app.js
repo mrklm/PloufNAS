@@ -27,6 +27,8 @@ let mesuresAJour = true;
 let horodatages = [];                // date complète de chaque point, pour l'infobulle
 let motDePasse = null;          // gardé en mémoire le temps de la page uniquement
 let seuils = { temp_max: 30, hum_max: 80 };
+let nomsCapteurs = ['Niche', 'Vide technique'];   // remplacés par ceux du NAS
+let avecCapteur2 = false;          // le second capteur a-t-il des mesures ?
 let configNAS = null;           // derniers réglages reçus du NAS (pour annuler les modifications)
 let etatNAS = null;             // ces réglages tels que le formulaire les relit (pour comparer)
 let motDePasseDefini = true;    // un mot de passe existe-t-il sur le NAS ?
@@ -85,8 +87,10 @@ function couleurTexte() {
 function appliquerCouleursGraphique() {
     if (!chart) return;
     const fg = couleurTexte();
-    chart.data.datasets[0].borderColor = mesuresAJour ? tempColor : COULEUR_PERIMEE;
-    chart.data.datasets[1].borderColor = mesuresAJour ? humColor : COULEUR_PERIMEE;
+    // Second capteur (2 et 3) : mêmes couleurs, en pointillés
+    chart.data.datasets.forEach((d, i) => {
+        d.borderColor = mesuresAJour ? (i % 2 === 0 ? tempColor : humColor) : COULEUR_PERIMEE;
+    });
     chart.options.plugins.legend.labels.color = fg;
     for (const axe of Object.values(chart.options.scales)) {
         axe.ticks.color = fg;
@@ -324,7 +328,8 @@ function lireReglagesFormulaire() {
     return {
         seuils: {
             temp_max: nombre('seuilTemp'),
-            hum_max: nombre('seuilHum')
+            hum_max: nombre('seuilHum'),
+            hum_vide_max: nombre('seuilHumVide')
         },
         alertes_systeme: {
             cpu:   { enabled: coche('alertCpu'),   threshold: entier('alertCpuThreshold') },
@@ -344,6 +349,14 @@ function remplirFormulaire(data) {
         seuils = data.seuils;
         document.getElementById('seuilTemp').value = data.seuils.temp_max;
         document.getElementById('seuilHum').value = data.seuils.hum_max;
+        document.getElementById('seuilHumVide').value = data.seuils.hum_vide_max;
+    }
+    if (data.nom_capteur1 && data.nom_capteur2) {
+        nomsCapteurs = [data.nom_capteur1, data.nom_capteur2];
+        document.getElementById('nomCapteur1').textContent = nomsCapteurs[0];
+        document.getElementById('nomCapteur2').textContent = nomsCapteurs[1];
+        document.getElementById('labelSeuilHumVide').textContent =
+            `Humidité max ${nomsCapteurs[1].toLowerCase()} :`;
     }
     const a = data.alertes_systeme || {};
     alertesSysteme = a;
@@ -586,16 +599,37 @@ function choisirPeriode(p) {
     if (analyse) renderStats();      // les statistiques suivent la période du graphique
 }
 
+// Second capteur : ses valeurs s'affichent dès qu'il a enregistré des mesures
+function afficherCapteur2(etat2) {
+    const mesures = (etat2 && etat2.mesures) || [];
+    avecCapteur2 = mesures.length > 0;
+    document.getElementById('valeurs2').hidden = !avecCapteur2;
+    document.getElementById('nomCapteur1').hidden = !avecCapteur2;
+    if (!avecCapteur2) return;
+    const last = mesures[mesures.length - 1];
+    document.getElementById('temp2').innerText = formaterNombre(last.temp) + ' °C';
+    document.getElementById('hum2').innerText = formaterNombre(last.hum) + ' %';
+    document.getElementById('valeurs2').classList.toggle('perime', !etat2.a_jour);
+}
+
 async function updateData() {
     const res = await fetch('/api');
     const etat = await res.json();
     const data = etat.mesures;
     afficherEtatMesures(etat);
+    afficherCapteur2(etat.capteur2);
     if (data.length === 0) return;
     const last = data[data.length - 1];
     document.getElementById('temp').innerText = formaterNombre(last.temp) + ' °C';
     document.getElementById('hum').innerText = formaterNombre(last.hum) + ' %';
-    if (periode === '30min') dessinerCourbes(data);
+    if (periode === '30min') {
+        // Les deux capteurs sont enregistrés avec le même horodatage
+        const parHeure = new Map(((etat.capteur2 && etat.capteur2.mesures) || []).map(m => [m.time, m]));
+        dessinerCourbes(data.map(d => {
+            const m2 = parHeure.get(d.time);
+            return Object.assign({}, d, { temp2: m2 ? m2.temp : null, hum2: m2 ? m2.hum : null });
+        }));
+    }
 }
 
 async function updateCourbe() {
@@ -618,15 +652,16 @@ function dessinerCourbes(data) {
     const { etiquette, precision } = PERIODES[periode];
     horodatages = data.map(d => formaterHorodatage(d.time) + precision);
     const labels = data.map(d => etiquette(d.time));
-    const temps = data.map(d => d.temp);
-    const hums = data.map(d => d.hum);
+    const series = ['temp', 'hum', 'temp2', 'hum2'].map(cle => data.map(d => d[cle] ?? null));
     const rayon = periode === '30min' ? 2 : 1;
 
     if (chart) {
         chart.data.labels = labels;
-        chart.data.datasets[0].data = temps;
-        chart.data.datasets[1].data = hums;
-        chart.data.datasets.forEach(d => { d.pointRadius = rayon; });
+        chart.data.datasets.forEach((d, i) => {
+            d.data = series[i];
+            d.pointRadius = rayon;
+        });
+        nommerCourbes();
         chart.update();
     } else {
         const fg = couleurTexte();
@@ -635,17 +670,23 @@ function dessinerCourbes(data) {
             type: 'line',
             data: {
                 labels: labels,
-                datasets: [
-                    { label: 'Température (°C)', data: temps, borderColor: mesuresAJour ? tempColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y',  tension: 0.3, pointRadius: rayon },
-                    { label: 'Humidité (%)',     data: hums,  borderColor: mesuresAJour ? humColor : COULEUR_PERIMEE, backgroundColor: 'rgba(0,0,0,0)', yAxisID: 'y1', tension: 0.3, pointRadius: rayon }
-                ]
+                datasets: [0, 1, 2, 3].map(i => ({
+                    data: series[i],
+                    borderColor: mesuresAJour ? (i % 2 === 0 ? tempColor : humColor) : COULEUR_PERIMEE,
+                    backgroundColor: 'rgba(0,0,0,0)',
+                    borderDash: i >= 2 ? [6, 4] : [],     // second capteur en pointillés
+                    yAxisID: i % 2 === 0 ? 'y' : 'y1',
+                    tension: 0.3, pointRadius: rayon
+                }))
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 } } },
+                    // Courbes sans aucun point (pas de second capteur) : absentes de la légende
+                    legend: { labels: { color: fg, boxWidth: 15, font: { size: 11 },
+                        filter: (item, d) => d.datasets[item.datasetIndex].data.some(v => v != null) } },
                     tooltip: { callbacks: {
                         title: items => items.length ? horodatages[items[0].dataIndex] : ''
                     } }
@@ -662,7 +703,19 @@ function dessinerCourbes(data) {
                 }
             }
         });
+        nommerCourbes();
+        chart.update();
     }
+}
+
+// Noms de la légende : celui du capteur n'apparaît que s'il y en a deux
+function nommerCourbes() {
+    const deux = chart.data.datasets[2].data.some(v => v != null)
+              || chart.data.datasets[3].data.some(v => v != null);
+    chart.data.datasets.forEach((d, i) => {
+        const nom = deux ? ' ' + nomsCapteurs[i < 2 ? 0 : 1].toLowerCase() : '';
+        d.label = (i % 2 === 0 ? 'Température' : 'Humidité') + nom + (i % 2 === 0 ? ' (°C)' : ' (%)');
+    });
 }
 
 // ============================================================

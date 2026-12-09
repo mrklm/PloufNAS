@@ -19,10 +19,12 @@ import systeme
 # au démarrage, puis à chaque modification de ces fichiers (par exemple depuis le dashboard).
 port_serie      = config.DEFAUTS["port_serie"]
 fichier_log     = config.chemin_csv(config.DEFAUTS)
+fichier_log2    = config.chemin_csv2(config.DEFAUTS)                # second capteur
 NTFY_URL        = config.DEFAUTS["ntfy_url"]
 NTFY_JETON      = config.DEFAUTS["ntfy_jeton"]                  # vide : pas d'authentification
 TEMP_MAX        = config.DEFAUTS["seuils"]["temp_max"]          # °C
 HUM_MAX         = config.DEFAUTS["seuils"]["hum_max"]           # %
+HUM_VIDE_MAX    = config.DEFAUTS["seuils"]["hum_vide_max"]      # %, second capteur
 # Hystérésis : retour à la normale seulement sous (seuil - hystérésis).
 # Évite les rafales de notifications quand la valeur oscille autour du seuil.
 TEMP_HYSTERESIS = config.DEFAUTS["seuils"]["temp_hysteresis"]   # °C
@@ -62,15 +64,17 @@ log = logging.getLogger("monitor_climat")
 # ============================================================
 def appliquer_config(cfg):
     """Reporte une config validée dans les variables utilisées par le script."""
-    global port_serie, fichier_log, NTFY_URL, NTFY_JETON
-    global TEMP_MAX, HUM_MAX, TEMP_HYSTERESIS, HUM_HYSTERESIS, ALERTES_SYSTEME
+    global port_serie, fichier_log, fichier_log2, NTFY_URL, NTFY_JETON
+    global TEMP_MAX, HUM_MAX, HUM_VIDE_MAX, TEMP_HYSTERESIS, HUM_HYSTERESIS, ALERTES_SYSTEME
     port_serie = cfg["port_serie"]
     fichier_log = config.chemin_csv(cfg)
+    fichier_log2 = config.chemin_csv2(cfg)
     NTFY_URL = cfg["ntfy_url"]
     NTFY_JETON = cfg["ntfy_jeton"]
     seuils = cfg["seuils"]
     TEMP_MAX = seuils["temp_max"]
     HUM_MAX = seuils["hum_max"]
+    HUM_VIDE_MAX = seuils["hum_vide_max"]
     TEMP_HYSTERESIS = seuils["temp_hysteresis"]
     HUM_HYSTERESIS = seuils["hum_hysteresis"]
     ALERTES_SYSTEME = cfg["alertes_systeme"]
@@ -198,19 +202,37 @@ def analyser_ligne(brut):
     return temp, hum
 
 
-def lire_derniere_valeur(ser):
-    """Vide le buffer série et retourne le résultat le plus récent.
+PREFIXE_CAPTEUR2 = b"S2,"
+
+
+def analyser_ligne_capteur2(brut):
+    """Ligne du second capteur : « S2,<temp>,<hum> » ou « S2,ERR,... ».
+
+    Mêmes résultats qu'analyser_ligne ; None si la ligne ne vient pas de ce capteur.
+    Le préfixe est choisi pour qu'une ancienne version du script ignore ces lignes.
+    """
+    if not brut.startswith(PREFIXE_CAPTEUR2):
+        return None
+    reste = brut[len(PREFIXE_CAPTEUR2):]
+    return analyser_ligne(reste if reste.startswith(b"ERR") else b"DATA," + reste)
+
+
+def lire_dernieres_valeurs(ser):
+    """Vide le buffer série et retourne (niche, capteur2) : le résultat le plus récent
+    de chaque capteur, ou None.
 
     On lit tout ce qui est disponible et on garde la dernière ligne exploitable
     (mesure ou erreur), pour ne pas traiter une valeur ancienne restée en buffer.
     Lève serial.SerialException / OSError si le port a disparu.
     """
-    resultat = None
+    niche = capteur2 = None
     while ser.in_waiting > 0:
-        analyse = analyser_ligne(ser.readline())
-        if analyse is not None:
-            resultat = analyse
-    return resultat
+        brut = ser.readline()
+        if brut.startswith(PREFIXE_CAPTEUR2):
+            capteur2 = analyser_ligne_capteur2(brut) or capteur2
+        else:
+            niche = analyser_ligne(brut) or niche
+    return niche, capteur2
 
 
 # ============================================================
@@ -334,6 +356,76 @@ class Surveillance:
                 tags="white_check_mark"
             ):
                 self.etat_ecriture = "normal"
+
+
+class SurveillanceCapteur2:
+    """Second capteur (vide technique) : alerte d'humidité et perte des mesures.
+
+    Pas d'alerte de silence pour un capteur jamais vu : une installation à un seul
+    capteur ne doit pas être prévenue. Il est connu dès qu'il a écrit son CSV.
+    """
+
+    def __init__(self, connu, notifier=envoyer_ntfy, horloge=time.monotonic):
+        self.connu = connu
+        self.notifier = notifier
+        self.horloge = horloge
+        self.etat_hum = "normal"
+        self.etat_donnees = "normal"
+        self.derniere_reception = horloge()
+        self.derniere_erreur_capteur = False
+
+    def enregistrer_mesure(self, temp, hum):
+        self.connu = True
+        self.derniere_reception = self.horloge()
+        self.derniere_erreur_capteur = False
+        etat = Surveillance._nouvel_etat(hum, HUM_VIDE_MAX, HUM_HYSTERESIS, self.etat_hum)
+        if etat == self.etat_hum:
+            return
+        if etat == "alerte":
+            envoye = self.notifier(
+                "[ALERTE] Humidite vide technique",
+                f"💧 {config.NOM_CAPTEUR2} : humidité {hum}% (seuil {HUM_VIDE_MAX}%).\n"
+                "Risque de moisissure, ou de condensation à l'approche de 100 %.",
+                priorite="high",
+                tags="warning,droplet"
+            )
+        else:
+            envoye = self.notifier(
+                "[OK] Humidite vide technique revenue a la normale",
+                f"💧 {config.NOM_CAPTEUR2} : humidité {hum}%",
+                priorite="default",
+                tags="white_check_mark"
+            )
+        if envoye:
+            self.etat_hum = etat
+
+    def enregistrer_erreur_capteur(self):
+        self.derniere_erreur_capteur = True
+
+    def verifier_silence(self):
+        if not self.connu:
+            return
+        ecart = self.horloge() - self.derniere_reception
+        if ecart > DELAI_SANS_DONNEES and self.etat_donnees == "normal":
+            cause = ("L'Arduino signale une erreur de lecture de ce capteur (adresse 0x45)."
+                     if self.derniere_erreur_capteur
+                     else "Vérifiez son câble, et que l'Arduino a bien le croquis à deux capteurs.")
+            if self.notifier(
+                "[URGENT] Plus de donnees du vide technique",
+                f"🚨 Aucune mesure du capteur « {config.NOM_CAPTEUR2} » depuis "
+                f"{int(ecart / 60)} minutes.\n{cause}",
+                priorite="high",
+                tags="rotating_light,electric_plug"
+            ):
+                self.etat_donnees = "alerte"
+        elif ecart <= DELAI_SANS_DONNEES and self.etat_donnees == "alerte":
+            if self.notifier(
+                "[OK] Capteur du vide technique operationnel",
+                "✅ Ses mesures sont de nouveau reçues.",
+                priorite="default",
+                tags="white_check_mark"
+            ):
+                self.etat_donnees = "normal"
 
 
 # ============================================================
@@ -460,9 +552,9 @@ class AlertesSysteme:
 # ============================================================
 # CSV
 # ============================================================
-def ecrire_csv(horodatage, temp, hum):
+def ecrire_csv(chemin, horodatage, temp, hum):
     """Ajoute une ligne au CSV (crée l'en-tête si besoin). Lève OSError en cas d'échec."""
-    with open(fichier_log, "a") as f:
+    with open(chemin, "a") as f:
         if f.tell() == 0:
             f.write(ENTETE_CSV)
         f.write(f"{horodatage},{temp},{hum}\n")
@@ -492,6 +584,35 @@ class RelanceArduino:
         self.essais += 1
         self.delai = min(self.delai * 2, DELAI_RELANCE_ARDUINO_MAX)
         return True
+
+
+def ecrire_mesures(a_ecrire, surveillance):
+    """Écrit la dernière mesure de chaque capteur, avec un horodatage commun."""
+    horodatage = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    erreur = None
+    for chemin, (temp, hum) in a_ecrire.items():
+        try:
+            ecrire_csv(chemin, horodatage, temp, hum)
+        except OSError as e:
+            log.error("Écriture CSV impossible (%s) : %s", chemin, e)
+            erreur = erreur or e
+    # Un seul bilan pour les deux fichiers : pas d'alerte qui s'allume et s'éteint
+    surveillance.signaler_ecriture(erreur is None, erreur)
+
+    texte = []
+    alerte = False
+    if fichier_log in a_ecrire:
+        temp, hum = a_ecrire[fichier_log]
+        texte.append(f"Temp : {temp}°C | Hum : {hum}%")
+        alerte = temp > TEMP_MAX or hum > HUM_MAX
+    if fichier_log2 in a_ecrire:
+        temp, hum = a_ecrire[fichier_log2]
+        texte.append(f"{config.NOM_CAPTEUR2} : {temp}°C | {hum}%")
+        alerte = alerte or hum > HUM_VIDE_MAX
+    if alerte:
+        log.warning("ALERTE : %s", " || ".join(texte))
+    else:
+        log.info("%s", " || ".join(texte))
 
 
 def redemarrer_arduino(ser):
@@ -550,6 +671,7 @@ def main():
                     "adresse https://.", urlsplit(NTFY_URL).hostname)
 
     surveillance = Surveillance()
+    surveillance2 = SurveillanceCapteur2(connu=os.path.exists(fichier_log2))
     chemin_systeme = os.path.join(os.path.dirname(suivi.chemin), "systeme.json")
     # Le dernier relevé permet de repérer un disque qui n'a pas redémarré avec le NAS
     collecteur = systeme.Collecteur(precedent=systeme.lire(chemin_systeme))
@@ -564,6 +686,7 @@ def main():
     prochaine_connexion = 0.0
     echec_connexion_signale = False
     derniere_ecriture = None
+    a_ecrire = {}           # fichier CSV -> dernière mesure reçue depuis la dernière écriture
     relance = RelanceArduino()
 
     while True:
@@ -587,7 +710,7 @@ def main():
 
         if ser is not None:
             try:
-                resultat = lire_derniere_valeur(ser)
+                resultat, resultat2 = lire_dernieres_valeurs(ser)
             except (serial.SerialException, OSError) as e:
                 log.warning("Port série perdu : %s", e)
                 try:
@@ -596,9 +719,9 @@ def main():
                     pass
                 ser = None
                 prochaine_connexion = time.monotonic() + DELAI_RECONNEXION
-                resultat = None
+                resultat = resultat2 = None
 
-            if resultat is not None:
+            if resultat is not None or resultat2 is not None:
                 relance.activite()
             elif ser is not None and relance.doit_relancer():
                 log.warning("L'Arduino ne répond plus : redémarrage de la carte (essai %s, "
@@ -613,28 +736,26 @@ def main():
                 log.warning("L'Arduino signale une erreur de lecture du capteur.")
                 surveillance.enregistrer_erreur_capteur()
             elif resultat is not None:
-                temp, hum = resultat
                 # Vérifier les seuils à CHAQUE lecture (pour ne pas rater un pic)
-                surveillance.enregistrer_mesure(temp, hum)
+                surveillance.enregistrer_mesure(*resultat)
+                a_ecrire[fichier_log] = resultat
 
-                # Écrire dans le CSV seulement toutes les INTERVALLE_ECRITURE secondes
-                if (derniere_ecriture is None
-                        or time.monotonic() - derniere_ecriture >= INTERVALLE_ECRITURE):
-                    horodatage = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    try:
-                        ecrire_csv(horodatage, temp, hum)
-                        surveillance.signaler_ecriture(True)
-                    except OSError as e:
-                        log.error("Écriture CSV impossible : %s", e)
-                        surveillance.signaler_ecriture(False, e)
-                    derniere_ecriture = time.monotonic()
+            if resultat2 == "ERR":
+                surveillance2.enregistrer_erreur_capteur()
+            elif resultat2 is not None:
+                surveillance2.enregistrer_mesure(*resultat2)
+                a_ecrire[fichier_log2] = resultat2
 
-                    if temp > TEMP_MAX or hum > HUM_MAX:
-                        log.warning("ALERTE : Temp %s°C | Hum %s%%", temp, hum)
-                    else:
-                        log.info("Temp : %s°C | Hum : %s%%", temp, hum)
+            # Écrire dans les CSV seulement toutes les INTERVALLE_ECRITURE secondes,
+            # avec le même horodatage pour les deux capteurs
+            if a_ecrire and (derniere_ecriture is None
+                             or time.monotonic() - derniere_ecriture >= INTERVALLE_ECRITURE):
+                ecrire_mesures(a_ecrire, surveillance)
+                a_ecrire = {}
+                derniere_ecriture = time.monotonic()
 
         surveillance.verifier_silence()
+        surveillance2.verifier_silence()
 
         if time.monotonic() >= prochain_releve:
             prochain_releve = time.monotonic() + INTERVALLE_SYSTEME

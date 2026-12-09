@@ -150,5 +150,31 @@ class TestExport(unittest.TestCase):
                       "\n".join(analyse.legende_export("1h", mesures, 1, "", datetime.now())))
 
 
+class TestSecondCapteur(unittest.TestCase):
+    def test_courbe_deux_capteurs(self):
+        niche = serie([20.0] * 5, debut=T0 + 20 * MIN)
+        vide = serie([15.0] * 5, debut=T0, hum=81.0)
+        points = analyse.courbe(niche, T0 + 30 * MIN, "24h", vide)
+        self.assertEqual([p["time"][11:16] for p in points], ["18:00", "18:10", "18:20", "18:30"])
+        self.assertEqual((points[0]["temp"], points[0]["temp2"]), (None, 15.0))
+        self.assertEqual((points[2]["temp"], points[2]["hum2"]), (20.0, None))
+        self.assertNotIn("temp2", analyse.courbe(niche, T0 + 30 * MIN, "24h")[0])
+
+    def test_export_deux_capteurs(self):
+        niche = serie([20.0] * 10)
+        vide = serie([15.0] * 10, debut=T0 + 10 * MIN, hum=81.0)
+        lignes = analyse.lignes_export(niche, 600, vide)
+        self.assertEqual(len(analyse.colonnes_export(True)), 9)
+        self.assertEqual(analyse.colonnes_export(True)[5], "vide_temperature_c")
+        self.assertEqual([l[0][11:] for l in lignes], ["18:00", "18:10"])
+        self.assertEqual(lignes[0][5:], ["", "", "", ""])
+        self.assertEqual(lignes[1][1:3], ["", ""])
+        self.assertEqual(lignes[1][5:7], ["15.0", "81.0"])
+        legende = analyse.legende_export("10min", niche + vide, 2, "", datetime.now(),
+                                         "Vide technique")
+        self.assertIn("Vide technique", "\n".join(legende))
+        self.assertFalse([l for l in legende if "," in l])
+
+
 if __name__ == "__main__":
     unittest.main()

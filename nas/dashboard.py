@@ -135,12 +135,21 @@ class Historique:
 
 
 historique = Historique()
+historique2 = Historique()      # second capteur (vide.csv)
 
 
-def mesures_analysees(cfg, maintenant):
-    """Historique à partir de la date de début réglée dans les paramètres."""
+def mesures_analysees(cfg, maintenant, capteur2=False):
+    """Historique à partir de la date de début réglée dans les paramètres.
+
+    capteur2 : celui du second capteur, ou None s'il n'a jamais rien enregistré.
+    """
     debut = cfg["analyse"]["debut"]
     debut = datetime.fromisoformat(debut).timestamp() if debut else 0
+    if capteur2:
+        chemin = config.chemin_csv2(cfg)
+        if not os.path.exists(chemin):
+            return None
+        return analyse.depuis(historique2.lire(chemin), debut, maintenant)
     return analyse.depuis(historique.lire(config.chemin_csv(cfg)), debut, maintenant)
 
 
@@ -306,7 +315,10 @@ def api():
     except config.ConfigInvalide as e:
         log.error("Configuration invalide : %s", e)
         return jsonify(etat_mesures([]))
-    return jsonify(etat_mesures(dernieres_mesures(config.chemin_csv(cfg))))
+    etat = etat_mesures(dernieres_mesures(config.chemin_csv(cfg)))
+    # Second capteur : mêmes horodatages que le principal (écrits ensemble)
+    etat["capteur2"] = etat_mesures(dernieres_mesures(config.chemin_csv2(cfg)))
+    return jsonify(etat)
 
 
 @app.route("/api/courbe/<periode>")
@@ -319,7 +331,8 @@ def api_courbe(periode):
     except config.ConfigInvalide as e:
         return erreur(f"Configuration invalide sur le NAS : {e}", 500)
     maintenant = time.time()
-    return jsonify(analyse.courbe(mesures_analysees(cfg, maintenant), maintenant, periode))
+    return jsonify(analyse.courbe(mesures_analysees(cfg, maintenant), maintenant, periode,
+                                  mesures_analysees(cfg, maintenant, capteur2=True)))
 
 
 @app.route("/api/analyse")
@@ -352,25 +365,27 @@ def api_export():
     if debut_analyse:
         debut = max(debut, datetime.fromisoformat(debut_analyse).timestamp())
 
-    chemin = config.chemin_csv(cfg)
+    recent = debut >= maintenant - analyse.JOURS_ANALYSES * analyse.JOUR
     try:
-        if debut >= maintenant - analyse.JOURS_ANALYSES * analyse.JOUR:
-            mesures = historique.lire(chemin)
-        else:
-            mesures = lire_csv_complet(chemin)
+        mesures, mesures2 = (
+            analyse.depuis(cache.lire(chemin) if recent else lire_csv_complet(chemin), debut, fin)
+            for cache, chemin in ((historique, config.chemin_csv(cfg)),
+                                  (historique2, config.chemin_csv2(cfg))))
     except OSError as e:
         log.error("Lecture de l'historique impossible : %s", e)
         return erreur("Impossible de lire l'historique sur le NAS.", 500)
-    mesures = analyse.depuis(mesures, debut, fin)
-    if not mesures:
+    if not mesures and not mesures2:
         return erreur("Aucune mesure sur cette période.", 404)
 
-    lignes = analyse.lignes_export(mesures, analyse.PRECISIONS[precision][0])
+    # Colonnes du second capteur seulement s'il a mesuré pendant la période
+    lignes = analyse.lignes_export(mesures, analyse.PRECISIONS[precision][0],
+                                   mesures2 or None)
+    nom2 = config.NOM_CAPTEUR2 if mesures2 else None
     sortie = io.StringIO()
-    sortie.write("\n".join(analyse.legende_export(precision, mesures, len(lignes), debut_analyse,
-                                                    datetime.now())) + "\n")
+    sortie.write("\n".join(analyse.legende_export(precision, mesures + mesures2, len(lignes),
+                                                    debut_analyse, datetime.now(), nom2)) + "\n")
     ecrivain = csv.writer(sortie, lineterminator="\n")
-    ecrivain.writerow(analyse.COLONNES_EXPORT)
+    ecrivain.writerow(analyse.colonnes_export(bool(mesures2)))
     ecrivain.writerows(lignes)
     nom = f"ploufnas_climat_{lignes[0][0][:10]}_{lignes[-1][0][:10]}_{precision}.csv"
     return Response(sortie.getvalue(), mimetype="text/csv",

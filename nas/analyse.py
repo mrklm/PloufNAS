@@ -139,22 +139,29 @@ def analyser(mesures, maintenant, seuils):
     }
 
 
-def courbe(mesures, maintenant, periode):
-    """Points moyennés, à intervalle régulier ; un point sans mesure vaut None (trait coupé)."""
+def courbe(mesures, maintenant, periode, mesures2=None):
+    """Points moyennés, à intervalle régulier ; un point sans mesure vaut None (trait coupé).
+
+    mesures2 : second capteur, ajouté aux mêmes points (clés temp2 et hum2).
+    """
     duree, pas = PERIODES[periode]
+    series = {"": mesures} if mesures2 is None else {"": mesures, "2": mesures2}
     groupes = {}
-    for ts, temp, hum in depuis(mesures, maintenant - duree, maintenant):
-        groupes.setdefault(int(ts // pas), []).append((temp, hum))
-    if not groupes:
+    for suffixe, serie in series.items():
+        g = groupes[suffixe] = {}
+        for ts, temp, hum in depuis(serie, maintenant - duree, maintenant):
+            g.setdefault(int(ts // pas), []).append((temp, hum))
+    if not any(groupes.values()):
         return []
+    premier = min(min(g) for g in groupes.values() if g)
     points = []
-    for n in range(min(groupes), int(maintenant // pas) + 1):
-        groupe = groupes.get(n)
-        points.append({
-            "time": texte_heure(n * pas),
-            "temp": round(_moyenne([g[0] for g in groupe]), 1) if groupe else None,
-            "hum": round(_moyenne([g[1] for g in groupe]), 1) if groupe else None,
-        })
+    for n in range(premier, int(maintenant // pas) + 1):
+        point = {"time": texte_heure(n * pas)}
+        for suffixe, g in groupes.items():
+            groupe = g.get(n)
+            point["temp" + suffixe] = round(_moyenne([m[0] for m in groupe]), 1) if groupe else None
+            point["hum" + suffixe] = round(_moyenne([m[1] for m in groupe]), 1) if groupe else None
+        points.append(point)
     return points
 
 
@@ -170,6 +177,7 @@ PRECISIONS = {
 }
 COLONNES_EXPORT = ["date", "temperature_c", "humidite_pct", "humidite_absolue_g_m3",
                    "point_de_rosee_c"]
+PREFIXE_CAPTEUR2 = "vide_"     # colonnes du second capteur : vide_temperature_c, etc.
 
 # Formule de Magnus (au-dessus de l'eau)
 MAGNUS_A, MAGNUS_B = 17.62, 243.12
@@ -197,19 +205,52 @@ def _debut_periode(ts, pas):
     return moment.replace(minute=minute).strftime("%Y-%m-%d %H:%M")
 
 
-def lignes_export(mesures, pas):
-    """Moyennes par période ; une période sans mesure n'a pas de ligne."""
+def colonnes_export(avec_capteur2):
+    if not avec_capteur2:
+        return COLONNES_EXPORT
+    return COLONNES_EXPORT + [PREFIXE_CAPTEUR2 + c for c in COLONNES_EXPORT[1:]]
+
+
+def _moyennes_par_periode(mesures, pas):
     groupes = {}
-    for ts, temp, hum in mesures:     # mesures triées : les périodes restent dans l'ordre
+    for ts, temp, hum in mesures:
         groupes.setdefault(_debut_periode(ts, pas), []).append(
             (temp, hum, humidite_absolue(temp, hum), point_de_rosee(temp, hum)))
-    return [[periode] + [f"{_moyenne([g[i] for g in groupe]):.{decimales}f}"
-                         for i, decimales in enumerate((1, 1, 2, 1))]
-            for periode, groupe in groupes.items()]
+    return {periode: [f"{_moyenne([g[i] for g in groupe]):.{decimales}f}"
+                      for i, decimales in enumerate((1, 1, 2, 1))]
+            for periode, groupe in groupes.items()}
 
 
-def legende_export(precision, mesures, nb_lignes, debut_analyse, exporte_le):
-    """Lignes « # » placées en tête du fichier exporté."""
+def lignes_export(mesures, pas, mesures2=None):
+    """Moyennes par période ; une période sans aucune mesure n'a pas de ligne.
+
+    mesures2 : second capteur, dans des colonnes à la suite (vides s'il manque).
+    """
+    vide = [""] * 4
+    niche = _moyennes_par_periode(mesures, pas)
+    if mesures2 is None:
+        return [[periode] + valeurs for periode, valeurs in niche.items()]
+    second = _moyennes_par_periode(mesures2, pas)
+    # Le texte AAAA-MM-JJ HH:MM se trie dans l'ordre chronologique
+    return [[periode] + niche.get(periode, vide) + second.get(periode, vide)
+            for periode in sorted(niche.keys() | second.keys())]
+
+
+def legende_export(precision, mesures, nb_lignes, debut_analyse, exporte_le, nom_capteur2=None):
+    """Lignes « # » placées en tête du fichier exporté.
+
+    mesures : toutes les mesures exportées (pour la première et la dernière date) ;
+    nom_capteur2 : nom du second capteur si ses colonnes sont présentes.
+    """
+    mesures = sorted(mesures, key=lambda m: m[0])
+    colonnes2 = ""
+    if nom_capteur2:
+        colonnes2 = (
+            f"  {PREFIXE_CAPTEUR2}...                mêmes valeurs pour le second capteur "
+            f"(« {nom_capteur2} ») ;\n"
+            "                          les quatre colonnes de mesure qui précèdent viennent du capteur\n"
+            "                          principal. Une case vide : le capteur concerné n'a rien mesuré\n"
+            "                          pendant la période.\n")
     exclues = (f"celles d'avant le {debut_analyse.replace('T', ' ')} (début de l'analyse "
                "réglé dans PloufNAS)" if debut_analyse else "aucune")
     # Aucune virgule dans la légende : un tableur la laisse ainsi dans la première colonne
@@ -241,7 +282,7 @@ Colonnes :
   humidite_absolue_g_m3   masse d'eau contenue dans un mètre cube d'air en g/m³ (calculée)
   point_de_rosee_c        température en dessous de laquelle l'eau de l'air se condense
                           en °C (calculé)
-
+{colonnes2}
 Interprétation :
   - L'humidité relative dépend de la température : elle monte quand l'air se refroidit même
     sans apport d'eau. L'humidité absolue ne change que si de l'eau entre dans l'air ou en sort

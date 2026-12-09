@@ -8,6 +8,11 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Second capteur SHT31 facultatif (adresse 0x45, « Vide technique ») : lu par le croquis
+  (lignes `S2`, ignorées par les anciennes versions), enregistré dans `vide.csv`, affiché dans
+  le dashboard (valeurs et courbes en pointillés) et dans l'export CSV ; alertes d'humidité
+  (seuil réglable, 80 % par défaut) et de perte des mesures
+- Arduino : avec deux capteurs, l'écran affiche une ligne par capteur (N et V)
 - Arduino : croquis de test du bus I2C (`arduino/test_i2c`), pour vérifier le câblage d'un
   second capteur SHT31 (adresse 0x45)
 - Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec

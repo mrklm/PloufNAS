@@ -185,6 +185,48 @@ class TestApi(unittest.TestCase):
                 self.assertEqual(r.status_code, 400)
                 self.assertTrue(r.get_json()["message"])
 
+    def ecrire_capteur2(self):
+        with open(os.path.join(self.dossier.name, "vide.csv"), "w") as f:
+            f.write("Date et Heure,Temperature_C,Humidite_Pct\n")
+            for i in range(20, 40):
+                f.write(f"2026-11-12 10:{i:02d}:00,15.0,81.0\n")
+
+    def test_second_capteur_absent(self):
+        data = self.client.get("/api").get_json()
+        self.assertEqual(data["capteur2"]["mesures"], [])
+        maintenant = datetime(2026, 11, 12, 10, 39, 30).timestamp()
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            self.assertNotIn("temp2", self.client.get("/api/courbe/24h").get_json()[0])
+        texte = self.export(periode="dates", du="2026-11-12", au="2026-11-12",
+                            precision="10min").get_data(as_text=True)
+        self.assertNotIn("vide_", texte)
+
+    def test_second_capteur(self):
+        self.ecrire_capteur2()
+        data = self.client.get("/api").get_json()
+        self.assertEqual(data["capteur2"]["mesures"][-1],
+                         {"time": "2026-11-12 10:39:00", "temp": 15.0, "hum": 81.0})
+        maintenant = datetime(2026, 11, 12, 10, 39, 30).timestamp()
+        with mock.patch.object(dashboard.time, "time", return_value=maintenant):
+            points = self.client.get("/api/courbe/24h").get_json()
+        self.assertEqual([p["temp2"] for p in points], [None, None, 15.0, 15.0])
+        texte = self.export(periode="dates", du="2026-11-12", au="2026-11-12",
+                            precision="10min").get_data(as_text=True)
+        donnees = [l for l in texte.splitlines() if not l.startswith("#")]
+        self.assertEqual(donnees[0].split(",")[5], "vide_temperature_c")
+        self.assertEqual(donnees[1].split(",")[5:], ["", "", "", ""])
+        self.assertEqual(donnees[3].split(",")[5:7], ["15.0", "81.0"])
+        self.assertIn("Vide technique", texte)
+        self.assertEqual(self.client.get("/api/config").get_json()["nom_capteur2"],
+                         "Vide technique")
+
+    def test_seuil_vide_technique(self):
+        r = self.post({"seuils": {"hum_vide_max": 75}}, auth("secret123"))
+        self.assertEqual(r.status_code, 200, r.get_json())
+        self.assertEqual(config.charger()["seuils"]["hum_vide_max"], 75.0)
+        self.assertEqual(self.post({"seuils": {"hum_vide_max": 150}},
+                                   auth("secret123")).status_code, 400)
+
     def test_get_config_sans_secret(self):
         data = self.client.get("/api/config").get_json()
         texte = json.dumps(data)

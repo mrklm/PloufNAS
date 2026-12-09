@@ -51,6 +51,14 @@ body {
 }
                 
 .ambiance .courbes { width: 100%; min-width: 0; }
+.ambiance [hidden] { display: none !important; }
+.ambiance .capteur-nom { font-size: 0.75em; font-weight: bold; opacity: 0.8; text-align: center; }
+/* Second capteur : contour en pointillés, comme ses courbes (couleurs du thème) */
+.ambiance .capteur2 .value {
+    background: transparent; color: var(--fg); border: 2px dashed var(--accent);
+}
+.ambiance .capteur2.perime .value,
+.ambiance.mesures-perimees .capteur2 .value { border-color: #9E9E9E; opacity: 0.7; }
 
 /* Mesures qui n'arrivent plus : valeurs grisées, liseré rouge, message */
 .ambiance.mesures-perimees { box-shadow: 0 0 0 2px #D93025, 0 2px 4px rgba(0,0,0,0.1); }
@@ -136,6 +144,7 @@ body.mode-full .ambiance {
     margin-bottom: 0;
 }
 body.mode-full .ambiance .values { flex-direction: column; gap: 5px; margin-top: 8px; }
+body.mode-full .ambiance .capteur2 { margin-top: 12px; }
 body.mode-full .ambiance .values .value { padding: 6px 10px; font-size: 1em; width: 100%; text-align: center; }
 body.mode-full .ambiance .chart { height: 190px; }
 /* Analyse masquée dans les paramètres : le graphique reprend toute la largeur */

@@ -27,8 +27,15 @@
                 <img src="static/img/NAS.png" alt="NAS">
             </div>
             <div class="values">
+                <div class="capteur-nom" id="nomCapteur1" hidden>Niche</div>
                 <div class="value" id="temp">-- °C</div>
                 <div class="value" id="hum">-- %</div>
+            </div>
+            <!-- Second capteur : affiché dès qu'il a enregistré des mesures -->
+            <div class="values capteur2" id="valeurs2" hidden>
+                <div class="capteur-nom" id="nomCapteur2">Vide technique</div>
+                <div class="value" id="temp2">-- °C</div>
+                <div class="value" id="hum2">-- %</div>
             </div>
         </div>
         <div class="courbes">
@@ -155,6 +162,12 @@
                     <label for="seuilHum">Humidité max :</label>
                     <input type="number" id="seuilHum" min="1" max="100" step="1" value="80"> %
                 </div>
+                <div class="number-row">
+                    <label for="seuilHumVide" id="labelSeuilHumVide">Humidité max vide technique :</label>
+                    <input type="number" id="seuilHumVide" min="1" max="100" step="1" value="80"> %
+                </div>
+                <div class="hint">Second capteur, s'il est branché : au-delà de 80 % pendant des jours,
+                    risque de moisissure.</div>
             </div>
 
             <!-- 5. Analyse -->

@@ -54,7 +54,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 
 **Dashboard**
 - **Dashboard Web** : interface légère en Flask + Chart.js (servie en local, fonctionne sans Internet), accessible sur tout le réseau local.
-- **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, coupures de mesures).
+- **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, ouvertures de porte, coupures de mesures).
 - **Export CSV** : mesures téléchargeables depuis les paramètres (période et précision au choix), avec l'humidité absolue et le point de rosée calculés, et une légende en tête du fichier.
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
@@ -447,6 +447,8 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 - **Statistiques** : moyenne, minimum et maximum sur la période choisie pour le graphique, et écart « depuis hier » (moyenne de la dernière heure, comparée à la même heure la veille). « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité. Placez le curseur sur l'icône (ou touchez-la) pour voir la durée réellement mesurée.
 - **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
 
+**Ouverture porte** : une chute brusque de la température de la niche (au moins 0,8 °C en 5 minutes) signale une ouverture probable de la porte ou de la trappe. Sur l'historique réel, seules les visites dans la cave atteignent ce seuil : environ −2 °C, puis retour à la normale en 45 à 60 minutes. L'ouverture dure jusqu'au retour à 0,3 °C de la température d'avant (2 h au plus). Elle apparaît dans **Événements récents** (durée et chute de température) et en zone grisée sur le graphique. Les mesures prises pendant ce temps restent dans le CSV et sur les courbes, mais sont **exclues des statistiques** (des deux capteurs) ; la bulle des Statistiques indique combien d'ouvertures ont été exclues. Les alertes ne changent pas. Réglages en haut de `analyse.py` : `CHUTE_OUVERTURE`, `FENETRE_CHUTE`, `RETOUR_OUVERTURE`, `DUREE_MAX_OUVERTURE`.
+
 **Second capteur** (s'il est [branché](#second-capteur-optionnel)) : ses valeurs s'affichent avec celles de la niche dans les **Statistiques**, et une carte **Vide technique** dans la rangée du bas résume, sur la période du graphique :
 
 - **Humidité** : moyenne, et durée passée au-dessus de son seuil (`seuils.hum_vide_max`) : le risque de moisissure dépend surtout de la durée.
@@ -461,7 +463,7 @@ Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des 
 
 - **Période** : 24 h, 7 jours, 30 jours, tout l'historique ou deux dates au choix ; la case « Ignorer les mesures avant le début de l'analyse » (cochée par défaut) applique la date réglée ci-dessus.
 - **Précision** : chaque mesure (1 min), ou moyennes par 10 min (par défaut), par heure ou par jour, en heure locale du NAS. Une période sans mesure n'a pas de ligne.
-- **Colonnes** : `date`, `temperature_c`, `humidite_pct`, `humidite_absolue_g_m3` et `point_de_rosee_c`, puis les mêmes préfixées par `vide_` si le [second capteur](#second-capteur-optionnel) a mesuré pendant la période. Les deux dernières sont calculées à partir de la température et de l'humidité (formule de Magnus) : l'humidité absolue montre si de l'eau entre dans l'air, le point de rosée indique le risque de condensation.
+- **Colonnes** : `date`, `temperature_c`, `humidite_pct`, `humidite_absolue_g_m3` et `point_de_rosee_c`, puis les mêmes préfixées par `vide_` si le [second capteur](#second-capteur-optionnel) a mesuré pendant la période, et enfin `ouverture` (1 si la période contient une ouverture de porte probable : filtrez sur 0 pour retrouver les mesures utilisées par les statistiques). Les deux dernières sont calculées à partir de la température et de l'humidité (formule de Magnus) : l'humidité absolue montre si de l'eau entre dans l'air, le point de rosée indique le risque de condensation.
 - **Légende** : les lignes en tête du fichier, qui commencent par `#`, expliquent son contenu, sa lecture et l'interprétation des valeurs. Elles ne contiennent aucune virgule, pour rester dans la première colonne d'un tableur ; pandas les ignore avec `comment="#"`.
 
 Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre à chaque navigateur et se modifie librement. Les seuils, les alertes, les couleurs et le début de l'analyse sont enregistrés sur le NAS : dès que l'un d'eux est modifié, le bouton devient **Enregistrer sur le NAS** et reste grisé tant que le mot de passe n'est pas saisi. Fermer le panneau sans enregistrer annule ces modifications.

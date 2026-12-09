@@ -20,6 +20,14 @@ NB_EVENEMENTS = 10              # la page en montre 3, les autres au survol de l
 PERIODES = {"24h": (JOUR, 10 * 60), "7j": (7 * JOUR, HEURE)}
 PERIODES_STATS = {"30min": 30 * 60, "24h": JOUR, "7j": 7 * JOUR}
 
+# Ouverture de porte probable : chute brusque de la température du capteur principal.
+# Sur l'historique réel, seules les visites dans la cave atteignent ce seuil (−2 °C environ,
+# retour en 45 à 60 min). Ces moments restent dans le CSV mais sont exclus des statistiques.
+CHUTE_OUVERTURE = 0.8           # °C perdus…
+FENETRE_CHUTE = 5 * 60          # …en 5 minutes au plus
+RETOUR_OUVERTURE = 0.3          # fin : température revenue à 0,3 °C de celle d'avant
+DUREE_MAX_OUVERTURE = 2 * HEURE
+
 # Tendance : moyenne de la dernière heure, comparée à la même heure la veille
 DUREE_TENDANCE = HEURE
 MESURES_MIN_TENDANCE = 30       # sur 60 attendues, sinon pas de comparaison
@@ -107,6 +115,55 @@ def _depassements(mesures, nom, i, seuil, hysteresis):
     return evenements
 
 
+def ouvertures(mesures):
+    """Ouvertures de porte probables, dans l'ordre : {debut, fin, avant, mini}.
+
+    debut : première mesure en baisse ; fin : retour à la température d'avant (au plus
+    DUREE_MAX_OUVERTURE, ou dernière mesure avant une coupure), None si en cours.
+    """
+    resultat = []
+    i, n = 0, len(mesures)
+    while i < n:
+        ts, temp, _ = mesures[i]
+        # Référence : la mesure la plus chaude (la plus récente à égalité) des 5 min d'avant
+        ref = None
+        j = i - 1
+        while j >= 0 and ts - mesures[j][0] <= FENETRE_CHUTE:
+            if ref is None or mesures[j][1] > mesures[ref][1]:
+                ref = j
+            j -= 1
+        if ref is None or mesures[ref][1] - temp < CHUTE_OUVERTURE:
+            i += 1
+            continue
+        avant = mesures[ref][1]
+        debut = mesures[ref + 1][0]
+        fin, mini, k = None, temp, i
+        while k < n:
+            tk, temp_k, _ = mesures[k]
+            if tk - mesures[k - 1][0] > DELAI_COUPURE or tk - debut > DUREE_MAX_OUVERTURE:
+                fin = mesures[k - 1][0]
+                break
+            mini = min(mini, temp_k)
+            if temp_k >= avant - RETOUR_OUVERTURE:
+                fin = tk
+                break
+            k += 1
+        resultat.append({"debut": debut, "fin": fin, "avant": avant, "mini": mini})
+        if fin is None:
+            break
+        i = k + 1
+    return resultat
+
+
+def hors_ouvertures(mesures, liste):
+    """Les mesures prises en dehors des ouvertures (une ouverture en cours court toujours)."""
+    if not liste:
+        return mesures
+    return [m for m in mesures
+            if not any(o["debut"] <= m[0] and (o["fin"] is None or m[0] <= o["fin"])
+                       for o in liste)]
+
+
 def _clore_si_muet(liste, mesures, maintenant):
     """Capteur muet depuis DELAI_COUPURE : ses événements en cours s'arrêtent à sa dernière
     mesure (on ne sait pas ce qui s'est passé ensuite). Retourne cette dernière mesure, ou None."""
@@ -120,7 +177,8 @@ def _clore_si_muet(liste, mesures, maintenant):
 
 
 def evenements(mesures, maintenant, seuils, mesures2=None):
-    """Derniers dépassements de seuil et coupures de mesures, le plus récent d'abord.
+    """Derniers dépassements de seuil, ouvertures de porte et coupures de mesures, le plus
+    récent d'abord.
 
     mesures2 : second capteur, dont seuls les dépassements d'humidité sont repris (« hum2 »).
     """
@@ -134,6 +192,8 @@ def evenements(mesures, maintenant, seuils, mesures2=None):
         for avant, apres in zip(mesures, mesures[1:]):
             if apres[0] - avant[0] > DELAI_COUPURE:
                 principal.append({"type": "coupure", "debut": avant[0], "fin": apres[0]})
+        principal += [{"type": "ouverture", "debut": o["debut"], "fin": o["fin"],
+                       "chute": round(o["avant"] - o["mini"], 1)} for o in ouvertures(mesures)]
         derniere = _clore_si_muet(principal, mesures, maintenant)
         if derniere is not None:
             principal.append({"type": "coupure", "debut": derniere, "fin": None})
@@ -170,20 +230,33 @@ def risque(mesures2, mesures, maintenant, duree, seuil_hum):
 
 
 def analyser(mesures, maintenant, seuils, mesures2=None):
-    """mesures2 : second capteur, ou None s'il n'existe pas."""
+    """mesures2 : second capteur, ou None s'il n'existe pas.
+
+    Les statistiques ignorent les ouvertures de porte (pour les deux capteurs).
+    """
+    liste = ouvertures(mesures)
+    propres = hors_ouvertures(mesures, liste)
     resultat = {
-        "stats": {nom: statistiques(mesures, maintenant, duree)
+        "stats": {nom: statistiques(propres, maintenant, duree)
                   for nom, duree in PERIODES_STATS.items()},
-        "tendance": tendance(mesures, maintenant),
+        "tendance": tendance(propres, maintenant),
         "evenements": evenements(mesures, maintenant, seuils, mesures2),
+        # Pour griser le graphique, et dire combien d'ouvertures sont exclues des calculs
+        "ouvertures": [{"debut": texte_heure(o["debut"]),
+                        "fin": None if o["fin"] is None else texte_heure(o["fin"])}
+                       for o in liste],
+        "ouvertures_exclues": {nom: sum(1 for o in liste if o["fin"] is None
+                                        or o["fin"] >= maintenant - duree)
+                               for nom, duree in PERIODES_STATS.items()},
         "capteur2": None,
     }
     if mesures2 is not None:
+        propres2 = hors_ouvertures(mesures2, liste)
         resultat["capteur2"] = {
-            "stats": {nom: statistiques(mesures2, maintenant, duree)
+            "stats": {nom: statistiques(propres2, maintenant, duree)
                       for nom, duree in PERIODES_STATS.items()},
-            "tendance": tendance(mesures2, maintenant),
-            "risque": {nom: risque(mesures2, mesures, maintenant, duree, seuils["hum_vide_max"])
+            "tendance": tendance(propres2, maintenant),
+            "risque": {nom: risque(propres2, propres, maintenant, duree, seuils["hum_vide_max"])
                        for nom, duree in PERIODES_STATS.items()},
         }
     return resultat
@@ -256,9 +329,10 @@ def _debut_periode(ts, pas):
 
 
 def colonnes_export(avec_capteur2):
-    if not avec_capteur2:
-        return COLONNES_EXPORT
-    return COLONNES_EXPORT + [PREFIXE_CAPTEUR2 + c for c in COLONNES_EXPORT[1:]]
+    colonnes = list(COLONNES_EXPORT)
+    if avec_capteur2:
+        colonnes += [PREFIXE_CAPTEUR2 + c for c in COLONNES_EXPORT[1:]]
+    return colonnes + ["ouverture"]
 
 
 def _moyennes_par_periode(mesures, pas):
@@ -275,15 +349,22 @@ def lignes_export(mesures, pas, mesures2=None):
     """Moyennes par période ; une période sans aucune mesure n'a pas de ligne.
 
     mesures2 : second capteur, dans des colonnes à la suite (vides s'il manque).
+    Dernière colonne : 1 si la période contient une ouverture de porte probable.
     """
     vide = [""] * 4
+    liste = ouvertures(mesures)
+    perturbees = {_debut_periode(m[0], pas)
+                  for m in mesures if m not in hors_ouvertures([m], liste)}
     niche = _moyennes_par_periode(mesures, pas)
-    if mesures2 is None:
-        return [[periode] + valeurs for periode, valeurs in niche.items()]
-    second = _moyennes_par_periode(mesures2, pas)
+    second = _moyennes_par_periode(mesures2, pas) if mesures2 is not None else {}
+    lignes = []
     # Le texte AAAA-MM-JJ HH:MM se trie dans l'ordre chronologique
-    return [[periode] + niche.get(periode, vide) + second.get(periode, vide)
-            for periode in sorted(niche.keys() | second.keys())]
+    for periode in sorted(niche.keys() | second.keys()):
+        ligne = [periode] + niche.get(periode, vide)
+        if mesures2 is not None:
+            ligne += second.get(periode, vide)
+        lignes.append(ligne + ["1" if periode in perturbees else "0"])
+    return lignes
 
 
 def legende_export(precision, mesures, nb_lignes, debut_analyse, exporte_le, nom_capteur2=None):
@@ -332,7 +413,11 @@ Colonnes :
   humidite_absolue_g_m3   masse d'eau contenue dans un mètre cube d'air en g/m³ (calculée)
   point_de_rosee_c        température en dessous de laquelle l'eau de l'air se condense
                           en °C (calculé)
-{colonnes2}
+{colonnes2}  ouverture               1 si la période contient une ouverture de porte probable
+                          (chute brusque de la température du capteur principal) ; ces
+                          mesures restent dans le fichier mais PloufNAS les exclut de ses
+                          statistiques. Filtrez sur 0 pour faire de même.
+
 Interprétation :
   - L'humidité relative dépend de la température : elle monte quand l'air se refroidit même
     sans apport d'eau. L'humidité absolue ne change que si de l'eau entre dans l'air ou en sort

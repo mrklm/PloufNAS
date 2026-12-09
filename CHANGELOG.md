@@ -16,6 +16,9 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 - Dashboard : second capteur dans les statistiques, carte « Vide technique » (durée au-dessus du
   seuil d'humidité, marge avant condensation, eau dans l'air comparée à la niche) et
   dépassements dans les événements ; affichage au choix dans les paramètres
+- Dashboard : détection des ouvertures de porte (chute brusque de température dans la niche) :
+  événement « Ouverture porte », zone grisée sur le graphique, mesures exclues des
+  statistiques, colonne `ouverture` dans l'export
 - Arduino : croquis de test du bus I2C (`arduino/test_i2c`), pour vérifier le câblage d'un
   second capteur SHT31 (adresse 0x45)
 - Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec

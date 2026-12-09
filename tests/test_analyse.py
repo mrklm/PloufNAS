@@ -4,6 +4,7 @@ import sys
 import time
 import unittest
 from datetime import datetime
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "nas"))
 
@@ -63,6 +64,14 @@ class TestStatistiques(unittest.TestCase):
 
 
 class TestEvenements(unittest.TestCase):
+    # Séries artificielles aux variations brutales : pas de détection d'ouverture ici
+    def setUp(self):
+        self.patch = mock.patch.object(analyse, "CHUTE_OUVERTURE", 100)
+        self.patch.start()
+
+    def tearDown(self):
+        self.patch.stop()
+
     def test_depassement_avec_hysteresis(self):
         # 29,5 est sous le seuil mais dans la marge : le dépassement continue
         mesures = serie([28, 31, 29.5, 32, 29, 28])
@@ -126,7 +135,8 @@ class TestExport(unittest.TestCase):
         self.assertEqual([l[0] for l in lignes],
                          ["2026-12-01 18:00", "2026-12-01 18:10", "2026-12-01 18:40"])
         self.assertEqual(lignes[1][1:3], ["22.0", "60.0"])
-        self.assertEqual(len(lignes[0]), len(analyse.COLONNES_EXPORT))
+        self.assertEqual(len(lignes[0]), len(analyse.colonnes_export(False)))
+        self.assertEqual({l[-1] for l in lignes}, {"0"})
         self.assertEqual(lignes[0][3], f"{analyse.humidite_absolue(20, 60):.2f}")
 
     def test_jour_et_minute(self):
@@ -164,10 +174,10 @@ class TestSecondCapteur(unittest.TestCase):
         niche = serie([20.0] * 10)
         vide = serie([15.0] * 10, debut=T0 + 10 * MIN, hum=81.0)
         lignes = analyse.lignes_export(niche, 600, vide)
-        self.assertEqual(len(analyse.colonnes_export(True)), 9)
+        self.assertEqual(len(analyse.colonnes_export(True)), 10)
         self.assertEqual(analyse.colonnes_export(True)[5], "vide_temperature_c")
         self.assertEqual([l[0][11:] for l in lignes], ["18:00", "18:10"])
-        self.assertEqual(lignes[0][5:], ["", "", "", ""])
+        self.assertEqual(lignes[0][5:], ["", "", "", "", "0"])
         self.assertEqual(lignes[1][1:3], ["", ""])
         self.assertEqual(lignes[1][5:7], ["15.0", "81.0"])
         legende = analyse.legende_export("10min", niche + vide, 2, "", datetime.now(),
@@ -208,6 +218,48 @@ class TestCarteCapteur2(unittest.TestCase):
         self.assertEqual(c2["stats"]["30min"]["hum"]["moy"], 81.0)
         self.assertEqual(c2["risque"]["24h"]["duree_dessus"], 30 * MIN)
         self.assertEqual(c2["risque"]["24h"]["seuil"], 80.0)
+
+
+
+def porte(avant=16.8, mini=14.8, retour=40):
+    """Ouverture comme celle du 09/12 : 10 min stables, −2 °C en 4 min, remontée en 40 min."""
+    temps = [avant] * 10 + [avant - (avant - mini) * k / 4 for k in range(1, 5)]
+    temps += [mini + (avant - mini) * k / retour for k in range(1, retour + 1)] + [avant] * 10
+    return serie(temps)
+
+
+class TestOuvertures(unittest.TestCase):
+    def test_detection(self):
+        o, = analyse.ouvertures(porte())
+        self.assertEqual(o["debut"], T0 + 10 * MIN)
+        self.assertEqual((o["avant"], round(o["mini"], 1)), (16.8, 14.8))
+        # fin : première mesure revenue à 0,3 °C de la température d'avant
+        self.assertEqual(o["fin"], T0 + 47 * MIN)
+
+    def test_derive_lente_ignoree(self):
+        # −2 °C en 2 h : variation naturelle, pas une porte
+        self.assertEqual(analyse.ouvertures(serie([16.8 - k / 60 for k in range(120)])), [])
+
+    def test_en_cours_et_duree_maximale(self):
+        mesures = serie([16.8] * 10 + [14.8] * 30)
+        self.assertIsNone(analyse.ouvertures(mesures)[0]["fin"])
+        mesures = serie([16.8] * 10 + [14.8] * 200)
+        o, = analyse.ouvertures(mesures)
+        self.assertLessEqual(o["fin"] - o["debut"], analyse.DUREE_MAX_OUVERTURE)
+
+    def test_exclue_des_statistiques_mais_dans_les_evenements(self):
+        mesures = porte()
+        resultat = analyse.analyser(mesures, mesures[-1][0], dict(SEUILS, hum_vide_max=80.0))
+        # sans l'ouverture, le minimum serait 14,8 °C
+        self.assertGreaterEqual(resultat["stats"]["24h"]["temp"]["min"], 16.5)
+        self.assertEqual(resultat["ouvertures_exclues"]["24h"], 1)
+        self.assertEqual(resultat["ouvertures"][0]["debut"], "2026-12-01 18:10:00")
+        e, = resultat["evenements"]
+        self.assertEqual((e["type"], e["chute"], e["en_cours"]), ("ouverture", 2.0, False))
+
+    def test_colonne_de_l_export(self):
+        lignes = analyse.lignes_export(porte(), 600)
+        self.assertEqual([l[-1] for l in lignes], ["0", "1", "1", "1", "1", "0", "0"])
 
 
 if __name__ == "__main__":

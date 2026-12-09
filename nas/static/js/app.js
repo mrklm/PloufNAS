@@ -678,6 +678,7 @@ function dessinerCourbes(data) {
     periodeAffichee = periode;
     const { etiquette, precision } = PERIODES[periode];
     horodatages = data.map(d => formaterHorodatage(d.time) + precision);
+    tempsCourbe = data.map(d => d.time);
     const labels = data.map(d => etiquette(d.time));
     const series = ['temp', 'hum', 'temp2', 'hum2'].map(cle => data.map(d => d[cle] ?? null));
     const rayon = periode === '30min' ? 2 : 1;
@@ -706,6 +707,7 @@ function dessinerCourbes(data) {
                     tension: 0.3, pointRadius: rayon
                 }))
             },
+            plugins: [zonesOuvertures],
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -734,6 +736,36 @@ function dessinerCourbes(data) {
         chart.update();
     }
 }
+
+// Ouvertures de porte : zone grisée derrière les courbes, de la couleur du texte du thème.
+// Un point couvre de son heure jusqu'au point suivant (moyennes de 10 min ou d'une heure).
+let tempsCourbe = [];
+const zonesOuvertures = {
+    id: 'zonesOuvertures',
+    beforeDatasetsDraw(c) {
+        const liste = (analyse && analyse.ouvertures) || [];
+        if (!liste.length || tempsCourbe.length < 2) return;
+        const x = c.scales.x, zone = c.chartArea, n = tempsCourbe.length;
+        const dedans = tempsCourbe.map((t, i) => liste.some(o =>
+            (o.fin === null || t <= o.fin) && (i === n - 1 || tempsCourbe[i + 1] > o.debut)));
+        const bord = i => i < 0 ? zone.left : i >= n ? zone.right
+            : x.getPixelForValue(i);
+        const ctx = c.ctx;
+        ctx.save();
+        ctx.fillStyle = couleurTexte();
+        ctx.globalAlpha = 0.12;
+        for (let i = 0; i < n; i++) {
+            if (!dedans[i]) continue;
+            let j = i;
+            while (j + 1 < n && dedans[j + 1]) j++;
+            const g = Math.max(zone.left, (bord(i - 1) + bord(i)) / 2);
+            const d = Math.min(zone.right, (bord(j) + bord(j + 1)) / 2);
+            ctx.fillRect(g, zone.top, d - g, zone.bottom - zone.top);
+            i = j;
+        }
+        ctx.restore();
+    }
+};
 
 // Noms de la légende : celui du capteur n'apparaît que s'il y en a deux
 function nommerCourbes() {
@@ -809,6 +841,9 @@ function renderStats() {
         ? [`${nomsCapteurs[0]} : ` + couvertureMesures(s, nom),
            `${nomsCapteurs[1]} : ` + couvertureMesures(analyse.capteur2.stats[periode], nom)]
         : [couvertureMesures(s, nom)];
+    const exclues = (analyse.ouvertures_exclues || {})[periode] || 0;
+    if (exclues) mesures.push(exclues === 1 ? '1 ouverture de porte exclue des calculs.'
+                                            : `${exclues} ouvertures de porte exclues des calculs.`);
     document.getElementById('statsNote').replaceChildren(
         ...mesures.map(m => creer('div', '', m)),
         creer('div', '', analyse.tendance
@@ -867,13 +902,16 @@ const NB_EVENEMENTS_AFFICHES = 3;     // les suivants sont dans la bulle de l'ic
 function creerEvenement(e, avecSeuil) {
     const li = creer('li');
     const titre = creer('div', '', e.type === 'coupure' ? '🔌 Aucune mesure'
+        : e.type === 'ouverture' ? '🚪 Ouverture porte'
         : e.type === 'temp' ? '🌡️ Température élevée'
         : e.type === 'hum2' ? `💧 Humidité élevée (${nomsCapteurs[1].toLowerCase()})` : '💧 Humidité élevée');
     if (e.en_cours) titre.append(creer('span', 'en-cours', 'en cours'));
     // "2026-12-02 20:01:00" → "02/12 à 20:01"
     const details = [`${e.debut.slice(8, 10)}/${e.debut.slice(5, 7)} à ${e.debut.slice(11, 16)}`,
                      formaterDureePrecise(e.duree)];
-    if (e.type !== 'coupure') {
+    if (e.type === 'ouverture') {
+        details.push('−' + formaterNombre(e.chute) + '\u00a0°C');
+    } else if (e.type !== 'coupure') {
         const unite = '\u00a0' + (e.type === 'temp' ? '°C' : '%');
         details.push('max\u00a0' + formaterNombre(e.pic) + unite);
         if (avecSeuil) details.push('seuil\u00a0' + e.seuil.toLocaleString('fr-FR') + unite);
@@ -896,6 +934,7 @@ async function updateAnalyse() {
         if (!res.ok) throw new Error('Erreur ' + res.status);
         analyse = await res.json();
         majAffichageCapteur2();         // affiche aussi les statistiques et la carte
+        if (chart) chart.draw();        // zones grisées des ouvertures de porte
         renderEvenements(analyse.evenements);
     } catch (e) { console.error('Erreur analyse :', e); }
 }

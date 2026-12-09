@@ -91,9 +91,13 @@ class TestApi(unittest.TestCase):
         self.patch.start()
         self.patch_limiteur = mock.patch.object(dashboard, "limiteur", dashboard.Limiteur())
         self.patch_limiteur.start()
+        # Données de test en dents de scie : pas de détection d'ouverture de porte
+        self.patch_ouverture = mock.patch.object(dashboard.analyse, "CHUTE_OUVERTURE", 100)
+        self.patch_ouverture.start()
         self.client = dashboard.app.test_client()
 
     def tearDown(self):
+        self.patch_ouverture.stop()
         self.patch_limiteur.stop()
         self.patch.stop()
         self.dossier.cleanup()
@@ -150,7 +154,7 @@ class TestApi(unittest.TestCase):
         lignes = r.get_data(as_text=True).splitlines()
         donnees = [l for l in lignes if not l.startswith("#")]
         self.assertTrue(lignes[0].startswith("# PloufNAS"))
-        self.assertEqual(donnees[0], ",".join(dashboard.analyse.COLONNES_EXPORT))
+        self.assertEqual(donnees[0], ",".join(dashboard.analyse.colonnes_export(False)))
         self.assertEqual([l[:16] for l in donnees[1:]],
                          ["2026-11-12 10:00", "2026-11-12 10:10", "2026-11-12 10:20",
                           "2026-11-12 10:30"])
@@ -215,7 +219,7 @@ class TestApi(unittest.TestCase):
                             precision="10min").get_data(as_text=True)
         donnees = [l for l in texte.splitlines() if not l.startswith("#")]
         self.assertEqual(donnees[0].split(",")[5], "vide_temperature_c")
-        self.assertEqual(donnees[1].split(",")[5:], ["", "", "", ""])
+        self.assertEqual(donnees[1].split(",")[5:], ["", "", "", "", "0"])
         self.assertEqual(donnees[3].split(",")[5:7], ["15.0", "81.0"])
         self.assertIn("Vide technique", texte)
         self.assertEqual(self.client.get("/api/config").get_json()["nom_capteur2"],

@@ -138,17 +138,23 @@ historique = Historique()
 historique2 = Historique()      # second capteur (vide.csv)
 
 
+def deux_capteurs(cfg):
+    return cfg["capteurs"]["nombre"] == 2
+
+
 def mesures_analysees(cfg, maintenant, capteur2=False):
     """Historique à partir de la date de début réglée dans les paramètres.
 
-    capteur2 : celui du second capteur, ou None s'il n'a jamais rien enregistré.
+    capteur2 : celui du second capteur, ou None si le nombre de capteurs réglé est 1.
     """
     debut = cfg["analyse"]["debut"]
     debut = datetime.fromisoformat(debut).timestamp() if debut else 0
     if capteur2:
+        if not deux_capteurs(cfg):
+            return None
         chemin = config.chemin_csv2(cfg)
         if not os.path.exists(chemin):
-            return None
+            return []           # réglé à 2 mais rien d'enregistré : signalé comme absent
         return analyse.depuis(historique2.lire(chemin), debut, maintenant)
     return analyse.depuis(historique.lire(config.chemin_csv(cfg)), debut, maintenant)
 
@@ -317,7 +323,8 @@ def api():
         return jsonify(etat_mesures([]))
     etat = etat_mesures(dernieres_mesures(config.chemin_csv(cfg)))
     # Second capteur : mêmes horodatages que le principal (écrits ensemble)
-    etat["capteur2"] = etat_mesures(dernieres_mesures(config.chemin_csv2(cfg)))
+    etat["capteur2"] = (etat_mesures(dernieres_mesures(config.chemin_csv2(cfg)))
+                        if deux_capteurs(cfg) else None)
     return jsonify(etat)
 
 
@@ -375,6 +382,8 @@ def api_export():
     except OSError as e:
         log.error("Lecture de l'historique impossible : %s", e)
         return erreur("Impossible de lire l'historique sur le NAS.", 500)
+    if not deux_capteurs(cfg):
+        mesures2 = []
     if not mesures and not mesures2:
         return erreur("Aucune mesure sur cette période.", 404)
 

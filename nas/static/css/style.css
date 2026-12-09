@@ -290,6 +290,21 @@ body.mode-full .system { margin-bottom: 0; }
     padding: 3px 8px; border-radius: 4px;
 }
 
+/* Paramètres : sections repliables */
+.modal [hidden] { display: none !important; }
+.modal details.groupe {
+    border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
+    border-radius: 6px; margin-bottom: 8px; padding: 0 12px;
+}
+.modal details.groupe > summary {
+    cursor: pointer; padding: 9px 0; font-weight: bold; font-size: 1em;
+}
+.modal details.groupe[open] > summary {
+    border-bottom: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); margin-bottom: 8px;
+}
+.modal details.groupe .portee { font-weight: normal; font-size: 0.8em; opacity: 0.65; margin-left: 6px; }
+.modal details.groupe .section:last-of-type { margin-bottom: 4px; }
+
 /* Modale Aide */
 .modal.aide { max-width: 560px; line-height: 1.4; }
 .modal.aide p { margin: 0; }

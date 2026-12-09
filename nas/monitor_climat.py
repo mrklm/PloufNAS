@@ -25,6 +25,7 @@ NTFY_JETON      = config.DEFAUTS["ntfy_jeton"]                  # vide : pas d'a
 TEMP_MAX        = config.DEFAUTS["seuils"]["temp_max"]          # °C
 HUM_MAX         = config.DEFAUTS["seuils"]["hum_max"]           # %
 HUM_VIDE_MAX    = config.DEFAUTS["seuils"]["hum_vide_max"]      # %, second capteur
+NB_CAPTEURS     = config.DEFAUTS["capteurs"]["nombre"]          # 2 : second capteur surveillé
 # Hystérésis : retour à la normale seulement sous (seuil - hystérésis).
 # Évite les rafales de notifications quand la valeur oscille autour du seuil.
 TEMP_HYSTERESIS = config.DEFAUTS["seuils"]["temp_hysteresis"]   # °C
@@ -66,6 +67,7 @@ def appliquer_config(cfg):
     """Reporte une config validée dans les variables utilisées par le script."""
     global port_serie, fichier_log, fichier_log2, NTFY_URL, NTFY_JETON
     global TEMP_MAX, HUM_MAX, HUM_VIDE_MAX, TEMP_HYSTERESIS, HUM_HYSTERESIS, ALERTES_SYSTEME
+    global NB_CAPTEURS
     port_serie = cfg["port_serie"]
     fichier_log = config.chemin_csv(cfg)
     fichier_log2 = config.chemin_csv2(cfg)
@@ -78,6 +80,7 @@ def appliquer_config(cfg):
     TEMP_HYSTERESIS = seuils["temp_hysteresis"]
     HUM_HYSTERESIS = seuils["hum_hysteresis"]
     ALERTES_SYSTEME = cfg["alertes_systeme"]
+    NB_CAPTEURS = cfg["capteurs"]["nombre"]
 
 
 class SuiviConfig:
@@ -361,12 +364,11 @@ class Surveillance:
 class SurveillanceCapteur2:
     """Second capteur (vide technique) : alerte d'humidité et perte des mesures.
 
-    Pas d'alerte de silence pour un capteur jamais vu : une installation à un seul
-    capteur ne doit pas être prévenue. Il est connu dès qu'il a écrit son CSV.
+    Seulement si le nombre de capteurs réglé est 2 ; à 1, ses mesures éventuelles sont
+    enregistrées dans vide.csv mais aucune alerte n'est envoyée.
     """
 
-    def __init__(self, connu, notifier=envoyer_ntfy, horloge=time.monotonic):
-        self.connu = connu
+    def __init__(self, notifier=envoyer_ntfy, horloge=time.monotonic):
         self.notifier = notifier
         self.horloge = horloge
         self.etat_hum = "normal"
@@ -375,9 +377,10 @@ class SurveillanceCapteur2:
         self.derniere_erreur_capteur = False
 
     def enregistrer_mesure(self, temp, hum):
-        self.connu = True
         self.derniere_reception = self.horloge()
         self.derniere_erreur_capteur = False
+        if NB_CAPTEURS < 2:
+            return
         etat = Surveillance._nouvel_etat(hum, HUM_VIDE_MAX, HUM_HYSTERESIS, self.etat_hum)
         if etat == self.etat_hum:
             return
@@ -403,7 +406,7 @@ class SurveillanceCapteur2:
         self.derniere_erreur_capteur = True
 
     def verifier_silence(self):
-        if not self.connu:
+        if NB_CAPTEURS < 2:
             return
         ecart = self.horloge() - self.derniere_reception
         if ecart > DELAI_SANS_DONNEES and self.etat_donnees == "normal":
@@ -608,7 +611,7 @@ def ecrire_mesures(a_ecrire, surveillance):
     if fichier_log2 in a_ecrire:
         temp, hum = a_ecrire[fichier_log2]
         texte.append(f"{config.NOM_CAPTEUR2} : {temp}°C | {hum}%")
-        alerte = alerte or hum > HUM_VIDE_MAX
+        alerte = alerte or (NB_CAPTEURS == 2 and hum > HUM_VIDE_MAX)
     if alerte:
         log.warning("ALERTE : %s", " || ".join(texte))
     else:
@@ -671,7 +674,7 @@ def main():
                     "adresse https://.", urlsplit(NTFY_URL).hostname)
 
     surveillance = Surveillance()
-    surveillance2 = SurveillanceCapteur2(connu=os.path.exists(fichier_log2))
+    surveillance2 = SurveillanceCapteur2()
     chemin_systeme = os.path.join(os.path.dirname(suivi.chemin), "systeme.json")
     # Le dernier relevé permet de repérer un disque qui n'a pas redémarré avec le NAS
     collecteur = systeme.Collecteur(precedent=systeme.lire(chemin_systeme))

@@ -111,209 +111,226 @@
                 <button id="closeSettings" aria-label="Fermer">×</button>
             </h2>
 
-            <!-- 1. Mode d'affichage -->
-            <div class="section">
-                <h3>Mode d'affichage</h3>
-                <label>Mode :
-                    <select id="modeSelector">
-                        <option value="basic">Basique</option>
-                        <option value="full">Complet</option>
-                    </select>
-                </label>
-            </div>
-
-            <!-- 2. Composants -->
-            <div class="section" id="fullModeOptions">
-                <h3>Composants à afficher (mode complet)</h3>
-                <div class="checkbox">
-                    <input type="checkbox" id="showDisks" checked>
-                    <label for="showDisks">Afficher les disques durs</label>
-                </div>
-                <div class="checkbox">
-                    <input type="checkbox" id="showCpu" checked>
-                    <label for="showCpu">Afficher le CPU</label>
-                </div>
-                <div class="checkbox">
-                    <input type="checkbox" id="showAnalyse" checked>
-                    <label for="showAnalyse">Afficher l'analyse des mesures</label>
-                </div>
-                <div class="checkbox disabled" id="showGpuContainer">
-                    <input type="checkbox" id="showGpu" disabled>
-                    <label for="showGpu">Afficher le GPU (non détecté)</label>
-                </div>
-            </div>
-
-            <!-- 3. Couleurs -->
-            <div class="section">
-                <h3>Couleurs du graphique</h3>
-                <div class="color-row">
-                    <label for="tempColor">Température :</label>
-                    <input type="color" id="tempColor" value="#FF3B3B">
-                    <input type="text" id="tempColorText" value="#FF3B3B" maxlength="7">
-                </div>
-                <div class="color-row">
-                    <label for="humColor">Humidité :</label>
-                    <input type="color" id="humColor" value="#3B8BFF">
-                    <input type="text" id="humColorText" value="#3B8BFF" maxlength="7">
-                </div>
-            </div>
-
-            <!-- 4. Alertes climat (lues par monitor_climat.py, appliquées sans redémarrage) -->
-            <div class="section">
-                <h3>Alertes climat</h3>
-                <div class="number-row">
-                    <label for="seuilTemp">Température max :</label>
-                    <input type="number" id="seuilTemp" min="0" max="80" step="0.5" value="30"> °C
-                </div>
-                <div class="number-row">
-                    <label for="seuilHum">Humidité max :</label>
-                    <input type="number" id="seuilHum" min="1" max="100" step="1" value="80"> %
-                </div>
-                <div class="number-row">
-                    <label for="seuilHumVide" id="labelSeuilHumVide">Humidité max vide technique :</label>
-                    <input type="number" id="seuilHumVide" min="1" max="100" step="1" value="80"> %
-                </div>
-                <div class="hint">Second capteur, s'il est branché : au-delà de 80 % pendant des jours,
-                    risque de moisissure.</div>
-            </div>
-
-            <!-- 5. Analyse -->
-            <div class="section">
-                <h3>Analyse des mesures</h3>
-                <div class="number-row">
-                    <label for="debutAnalyse">Ignorer avant le :</label>
-                    <input type="datetime-local" id="debutAnalyse" min="2000-01-01T00:00" max="2099-12-31T23:59">
-                </div>
-                <div class="hint">Heure du NAS. Les mesures plus anciennes restent dans le fichier CSV.
-                    Laissez vide pour utiliser tout l'historique.</div>
-            </div>
-
-            <!-- Export CSV (lecture seule : sans mot de passe) -->
-            <div class="section">
-                <h3>Export des données</h3>
-                <div class="number-row">
-                    <label for="exportPeriode">Période :</label>
-                    <select id="exportPeriode">
-                        <option value="24h">24 dernières heures</option>
-                        <option value="7j" selected>7 derniers jours</option>
-                        <option value="30j">30 derniers jours</option>
-                        <option value="tout">Tout l'historique</option>
-                        <option value="dates">Dates au choix…</option>
-                    </select>
-                </div>
-                <div class="number-row" id="exportDates">
-                    <label for="exportDu">Du :</label>
-                    <input type="date" id="exportDu" min="2000-01-01" max="2099-12-31">
-                    <label for="exportAu" class="court">au :</label>
-                    <input type="date" id="exportAu" min="2000-01-01" max="2099-12-31">
-                </div>
-                <div class="number-row">
-                    <label for="exportPrecision">Précision :</label>
-                    <select id="exportPrecision">
-                        <option value="1min">Chaque mesure (1 min)</option>
-                        <option value="10min" selected>Moyennes par 10 min</option>
-                        <option value="1h">Moyennes par heure</option>
-                        <option value="1j">Moyennes par jour</option>
-                    </select>
-                </div>
-                <div class="checkbox">
-                    <input type="checkbox" id="exportDebutAnalyse" checked>
-                    <label for="exportDebutAnalyse">Ignorer les mesures avant le début de l'analyse</label>
-                </div>
-                <div class="hint">Fichier CSV standard : température, humidité, humidité absolue et
-                    point de rosée. Une légende en tête du fichier explique son contenu et sa lecture.</div>
-                <div class="message" id="exportMessage" role="status"></div>
-                <div class="actions">
-                    <button id="exportCsv">Télécharger le CSV</button>
-                </div>
-            </div>
-
-            <!-- 6. Alertes système (vérifiées par monitor_climat.py) -->
-            <div class="section">
-                <h3>Alertes système</h3>
-                <div class="checkbox">
-                    <input type="checkbox" id="alertCpu" checked>
-                    <label for="alertCpu">Alerte température CPU</label>
-                </div>
-                <div class="threshold">
-                    <label>Seuil :</label>
-                    <select id="alertCpuThreshold">
-                        <option value="60">60 °C</option>
-                        <option value="65">65 °C</option>
-                        <option value="70">70 °C</option>
-                        <option value="75" selected>75 °C</option>
-                        <option value="80">80 °C</option>
-                        <option value="85">85 °C</option>
-                    </select>
+            <!-- Sections repliables : affichage (ce navigateur), réglages du NAS (mot de passe),
+                 export (lecture seule) -->
+            <details class="groupe" id="groupeAffichage">
+                <summary>Affichage <span class="portee">ce navigateur</span></summary>
+                <div class="section">
+                    <h3>Mode d'affichage</h3>
+                    <label>Mode :
+                        <select id="modeSelector">
+                            <option value="basic">Basique</option>
+                            <option value="full">Complet</option>
+                        </select>
+                    </label>
                 </div>
 
-                <div class="checkbox">
-                    <input type="checkbox" id="alertDisks" checked>
-                    <label for="alertDisks">Alerte température disques</label>
-                </div>
-                <div class="threshold">
-                    <label>Seuil :</label>
-                    <select id="alertDisksThreshold">
-                        <option value="40">40 °C</option>
-                        <option value="45">45 °C</option>
-                        <option value="50" selected>50 °C</option>
-                        <option value="55">55 °C</option>
-                        <option value="60">60 °C</option>
-                    </select>
-                </div>
-
-                <div class="checkbox">
-                    <input type="checkbox" id="alertSmart" checked>
-                    <label for="alertSmart">Alerte état SMART dégradé</label>
-                </div>
-
-                <div class="checkbox">
-                    <input type="checkbox" id="alertAbsent" checked>
-                    <label for="alertAbsent">Alerte disque disparu ou qui ne répond plus</label>
+                <div class="section" id="fullModeOptions">
+                    <h3>Composants à afficher (mode complet)</h3>
+                    <div class="checkbox">
+                        <input type="checkbox" id="showDisks" checked>
+                        <label for="showDisks">Afficher les disques durs</label>
+                    </div>
+                    <div class="checkbox">
+                        <input type="checkbox" id="showCpu" checked>
+                        <label for="showCpu">Afficher le CPU</label>
+                    </div>
+                    <div class="checkbox">
+                        <input type="checkbox" id="showAnalyse" checked>
+                        <label for="showAnalyse">Afficher l'analyse des mesures</label>
+                    </div>
+                    <div class="checkbox disabled" id="showGpuContainer">
+                        <input type="checkbox" id="showGpu" disabled>
+                        <label for="showGpu">Afficher le GPU (non détecté)</label>
+                    </div>
                 </div>
 
-                <div class="checkbox disabled" id="alertGpuContainer">
-                    <input type="checkbox" id="alertGpu" disabled>
-                    <label for="alertGpu">Alerte température GPU (non détecté)</label>
+                <div class="section" id="reglageAffichageCapteur2">
+                    <h3 id="titreReglageCapteur2">Second capteur (vide technique)</h3>
+                    <label>Afficher :
+                        <select id="affichageCapteur2">
+                            <option value="deux" selected>Statistiques et carte dédiée</option>
+                            <option value="stats">Dans les statistiques seulement</option>
+                            <option value="carte">Carte dédiée seulement</option>
+                        </select>
+                    </label>
+                    <div class="hint">Mode complet.</div>
                 </div>
-                <div class="threshold">
-                    <label>Seuil :</label>
-                    <select id="alertGpuThreshold">
-                        <option value="70">70 °C</option>
-                        <option value="75">75 °C</option>
-                        <option value="80" selected>80 °C</option>
-                        <option value="85">85 °C</option>
-                        <option value="90">90 °C</option>
-                    </select>
+
+                <div class="section">
+                    <h3>Thème</h3>
+                    <label>Thème :
+                        <select id="themeSelector"></select>
+                    </label>
+                    <div class="checkbox">
+                        <input type="checkbox" id="themeAleatoire">
+                        <label for="themeAleatoire">Thème au hasard à chaque chargement</label>
+                    </div>
                 </div>
-            </div>
+            </details>
 
-            <!-- Second capteur : affichage seulement (propre à ce navigateur) -->
-            <div class="section">
-                <h3 id="titreReglageCapteur2">Second capteur (vide technique)</h3>
-                <label>Afficher :
-                    <select id="affichageCapteur2">
-                        <option value="deux" selected>Statistiques et carte dédiée</option>
-                        <option value="stats">Dans les statistiques seulement</option>
-                        <option value="carte">Carte dédiée seulement</option>
-                    </select>
-                </label>
-                <div class="hint">Mode complet. Sans effet tant que le second capteur n'a rien enregistré.</div>
-            </div>
-
-            <!-- 7. Thème (en bas) -->
-            <div class="section">
-                <h3>Thème</h3>
-                <label>Thème :
-                    <select id="themeSelector"></select>
-                </label>
-                <div class="checkbox">
-                    <input type="checkbox" id="themeAleatoire">
-                    <label for="themeAleatoire">Thème au hasard à chaque chargement</label>
+            <details class="groupe" id="groupeAlertes">
+                <summary>Capteurs et alertes <span class="portee">NAS · mot de passe</span></summary>
+                <div class="section">
+                    <h3>Capteurs</h3>
+                    <div class="number-row">
+                        <label for="nombreCapteurs">Nombre de capteurs :</label>
+                        <select id="nombreCapteurs">
+                            <option value="1">1 (niche)</option>
+                            <option value="2">2 (niche et vide technique)</option>
+                        </select>
+                    </div>
+                    <div class="hint">Avec 1, un second capteur branché continue d'être enregistré, mais
+                        n'est ni affiché ni surveillé. Avec 2, s'il ne répond plus, une alerte est envoyée.</div>
                 </div>
-            </div>
 
-            <!-- 8. Mot de passe -->
+                <div class="section">
+                    <h3>Alertes climat</h3>
+                    <div class="number-row">
+                        <label for="seuilTemp">Température max :</label>
+                        <input type="number" id="seuilTemp" min="0" max="80" step="0.5" value="30"> °C
+                    </div>
+                    <div class="number-row">
+                        <label for="seuilHum">Humidité max :</label>
+                        <input type="number" id="seuilHum" min="1" max="100" step="1" value="80"> %
+                    </div>
+                    <div class="number-row" id="ligneSeuilHumVide">
+                        <label for="seuilHumVide" id="labelSeuilHumVide">Humidité max vide technique :</label>
+                        <input type="number" id="seuilHumVide" min="1" max="100" step="1" value="80"> %
+                    </div>
+                    <div class="hint" id="aideSeuilHumVide">Second capteur : au-delà de 80 % pendant des jours,
+                        risque de moisissure.</div>
+                </div>
+
+                <div class="section">
+                    <h3>Alertes système</h3>
+                    <div class="checkbox">
+                        <input type="checkbox" id="alertCpu" checked>
+                        <label for="alertCpu">Alerte température CPU</label>
+                    </div>
+                    <div class="threshold">
+                        <label>Seuil :</label>
+                        <select id="alertCpuThreshold">
+                            <option value="60">60 °C</option>
+                            <option value="65">65 °C</option>
+                            <option value="70">70 °C</option>
+                            <option value="75" selected>75 °C</option>
+                            <option value="80">80 °C</option>
+                            <option value="85">85 °C</option>
+                        </select>
+                    </div>
+
+                    <div class="checkbox">
+                        <input type="checkbox" id="alertDisks" checked>
+                        <label for="alertDisks">Alerte température disques</label>
+                    </div>
+                    <div class="threshold">
+                        <label>Seuil :</label>
+                        <select id="alertDisksThreshold">
+                            <option value="40">40 °C</option>
+                            <option value="45">45 °C</option>
+                            <option value="50" selected>50 °C</option>
+                            <option value="55">55 °C</option>
+                            <option value="60">60 °C</option>
+                        </select>
+                    </div>
+
+                    <div class="checkbox">
+                        <input type="checkbox" id="alertSmart" checked>
+                        <label for="alertSmart">Alerte état SMART dégradé</label>
+                    </div>
+
+                    <div class="checkbox">
+                        <input type="checkbox" id="alertAbsent" checked>
+                        <label for="alertAbsent">Alerte disque disparu ou qui ne répond plus</label>
+                    </div>
+
+                    <div class="checkbox disabled" id="alertGpuContainer">
+                        <input type="checkbox" id="alertGpu" disabled>
+                        <label for="alertGpu">Alerte température GPU (non détecté)</label>
+                    </div>
+                    <div class="threshold">
+                        <label>Seuil :</label>
+                        <select id="alertGpuThreshold">
+                            <option value="70">70 °C</option>
+                            <option value="75">75 °C</option>
+                            <option value="80" selected>80 °C</option>
+                            <option value="85">85 °C</option>
+                            <option value="90">90 °C</option>
+                        </select>
+                    </div>
+                </div>
+            </details>
+
+            <details class="groupe" id="groupeMesures">
+                <summary>Mesures <span class="portee">NAS · mot de passe</span></summary>
+                <div class="section">
+                    <h3>Couleurs du graphique</h3>
+                    <div class="color-row">
+                        <label for="tempColor">Température :</label>
+                        <input type="color" id="tempColor" value="#FF3B3B">
+                        <input type="text" id="tempColorText" value="#FF3B3B" maxlength="7">
+                    </div>
+                    <div class="color-row">
+                        <label for="humColor">Humidité :</label>
+                        <input type="color" id="humColor" value="#3B8BFF">
+                        <input type="text" id="humColorText" value="#3B8BFF" maxlength="7">
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h3>Analyse des mesures</h3>
+                    <div class="number-row">
+                        <label for="debutAnalyse">Ignorer avant le :</label>
+                        <input type="datetime-local" id="debutAnalyse" min="2000-01-01T00:00" max="2099-12-31T23:59">
+                    </div>
+                    <div class="hint">Heure du NAS. Les mesures plus anciennes restent dans le fichier CSV.
+                        Laissez vide pour utiliser tout l'historique.</div>
+                </div>
+            </details>
+
+            <details class="groupe" id="groupeExport">
+                <summary>Export CSV <span class="portee">sans mot de passe</span></summary>
+                <div class="section">
+                    <h3>Export des données</h3>
+                    <div class="number-row">
+                        <label for="exportPeriode">Période :</label>
+                        <select id="exportPeriode">
+                            <option value="24h">24 dernières heures</option>
+                            <option value="7j" selected>7 derniers jours</option>
+                            <option value="30j">30 derniers jours</option>
+                            <option value="tout">Tout l'historique</option>
+                            <option value="dates">Dates au choix…</option>
+                        </select>
+                    </div>
+                    <div class="number-row" id="exportDates">
+                        <label for="exportDu">Du :</label>
+                        <input type="date" id="exportDu" min="2000-01-01" max="2099-12-31">
+                        <label for="exportAu" class="court">au :</label>
+                        <input type="date" id="exportAu" min="2000-01-01" max="2099-12-31">
+                    </div>
+                    <div class="number-row">
+                        <label for="exportPrecision">Précision :</label>
+                        <select id="exportPrecision">
+                            <option value="1min">Chaque mesure (1 min)</option>
+                            <option value="10min" selected>Moyennes par 10 min</option>
+                            <option value="1h">Moyennes par heure</option>
+                            <option value="1j">Moyennes par jour</option>
+                        </select>
+                    </div>
+                    <div class="checkbox">
+                        <input type="checkbox" id="exportDebutAnalyse" checked>
+                        <label for="exportDebutAnalyse">Ignorer les mesures avant le début de l'analyse</label>
+                    </div>
+                    <div class="hint">Fichier CSV standard : température, humidité, humidité absolue et
+                        point de rosée. Une légende en tête du fichier explique son contenu et sa lecture.</div>
+                    <div class="message" id="exportMessage" role="status"></div>
+                    <div class="actions">
+                        <button id="exportCsv">Télécharger le CSV</button>
+                    </div>
+                </div>
+            </details>
+
             <div class="section">
                 <h3>Enregistrement sur le NAS</h3>
                 <div class="number-row" id="passwordRow">
@@ -365,11 +382,11 @@
                     <li>Ouverture porte : chute brusque de la température de la niche (zone
                         grisée sur le graphique). Ces mesures restent sur les courbes mais sont
                         exclues des statistiques.</li>
-                    <li>Second capteur (vide technique), s'il est branché : ses valeurs s'ajoutent
+                    <li>Second capteur (vide technique), si le nombre de capteurs est 2 : ses valeurs s'ajoutent
                         aux statistiques, et une carte en bas indique combien de temps l'humidité a
                         dépassé son seuil, la marge avant condensation (écart entre la température
                         et le point de rosée) et l'eau contenue dans l'air comparée à la niche.
-                        Paramètres › Second capteur : statistiques, carte, ou les deux.</li>
+                        Paramètres › Affichage : statistiques, carte, ou les deux.</li>
                     <li>Placez le curseur sur l'icône d'une de ces deux cartes (ou touchez-la) pour
                         voir la durée réellement mesurée ou les 10 derniers événements.</li>
                     <li>💤 : disque en veille, dernière valeur connue (PloufNAS ne le réveille jamais).
@@ -386,8 +403,8 @@
                 <ul>
                     <li>Température ou humidité au-dessus du seuil, ou plus aucune mesure du
                         capteur pendant 15 minutes.</li>
-                    <li>Second capteur : humidité au-dessus de son propre seuil, ou plus aucune
-                        mesure pendant 15 minutes.</li>
+                    <li>Second capteur (si le nombre de capteurs est 2) : humidité au-dessus de son
+                        propre seuil, ou plus aucune mesure pendant 15 minutes.</li>
                     <li>Les ouvertures de porte ne déclenchent aucune alerte.</li>
                     <li>Processeur ou disque trop chaud, état SMART dégradé, disque disparu ou qui
                         ne répond plus.</li>
@@ -399,10 +416,13 @@
             <div class="section">
                 <h3>Les paramètres</h3>
                 <ul>
+                    <li>Quatre sections repliables : cliquez sur leur titre pour les ouvrir.</li>
                     <li>Affichage (mode, composants, second capteur, thème) : propre à ce
                         navigateur, sans mot de passe.</li>
-                    <li>Seuils, alertes, couleurs et début de l'analyse : enregistrés sur le NAS, mot de passe
+                    <li>Capteurs et alertes (nombre de capteurs, seuils, alertes système) et Mesures
+                        (couleurs, début de l'analyse) : enregistrés sur le NAS, mot de passe
                         obligatoire. Ils s'appliquent aussitôt, sans redémarrage.</li>
+                    <li>Nombre de capteurs : 2 pour afficher et surveiller le second capteur.</li>
                     <li>Export des données : fichier CSV des mesures (moyennes au choix), avec
                         l'humidité absolue et le point de rosée calculés, le second capteur s'il a
                         mesuré, et une colonne « ouverture » (1 pendant une ouverture de porte),
@@ -418,8 +438,9 @@
                 <ul>
                     <li>« Relevé matériel indisponible » : le service de surveillance est arrêté
                         (<code>systemctl status monitor-climat</code> sur le NAS).</li>
-                    <li>Second capteur absent ou grisé : vérifiez son câblage et le pont AD → VIN
-                        sur ce capteur (adresse 0x45).</li>
+                    <li>Second capteur absent : nombre de capteurs réglé à 2 ? Affiché « -- » ou
+                        grisé : vérifiez son câblage et le pont AD → VIN sur ce capteur (adresse
+                        0x45).</li>
                     <li>Aucune notification : vérifiez que ntfy fonctionne sur le NAS et que le
                         téléphone est abonné au bon topic.</li>
                     <li>Documentation complète :

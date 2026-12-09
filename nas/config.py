@@ -6,7 +6,7 @@ les droits root) n'ait accès qu'au strict nécessaire :
     config.json              port série, CSV, mot de passe, section « dashboard »
                              (root ; lisible par le dashboard)
     ntfy.json                adresse ntfy et jeton (root uniquement)
-    reglages/reglages.json   seuils, alertes, couleurs et début d'analyse
+    reglages/reglages.json   seuils, alertes, couleurs, début d'analyse, nombre de capteurs
                              (modifiables par le dashboard)
 
 Ils sont créés avec les valeurs par défaut au premier lancement. Un config.json
@@ -39,7 +39,7 @@ DOSSIER_REGLAGES = "reglages"
 NOM_REGLAGES = "reglages.json"
 
 CLES_NTFY = ("ntfy_url", "ntfy_jeton")                       # rangées dans ntfy.json
-CLES_REGLAGES = ("seuils", "alertes_systeme", "couleurs", "analyse")    # rangées dans reglages.json
+CLES_REGLAGES = ("seuils", "alertes_systeme", "couleurs", "analyse", "capteurs")  # dans reglages.json
 
 NTFY_NON_CONFIGURE = "http://localhost:8080/VOTRE-TOPIC"
 
@@ -77,6 +77,9 @@ DEFAUTS = {
     },
     "analyse": {
         "debut": "",                      # "AAAA-MM-JJTHH:MM" ; vide : tout l'historique
+    },
+    "capteurs": {
+        "nombre": 1,                      # 2 : second capteur (vide technique) affiché et surveillé
     },
 }
 
@@ -177,6 +180,14 @@ def valider_reglages_dashboard(donnees, base):
         raise ConfigInvalide("« analyse » doit être un objet.")
     if "debut" in analyse:
         resultat["analyse"]["debut"] = _debut_analyse(analyse["debut"])
+
+    capteurs = donnees.get("capteurs", {})
+    if not isinstance(capteurs, dict):
+        raise ConfigInvalide("« capteurs » doit être un objet.")
+    if "nombre" in capteurs:
+        if capteurs["nombre"] not in (1, 2) or isinstance(capteurs["nombre"], bool):
+            raise ConfigInvalide("Le nombre de capteurs doit être 1 ou 2.")
+        resultat["capteurs"]["nombre"] = int(capteurs["nombre"])
 
     return resultat
 
@@ -332,12 +343,17 @@ def charger(chemin=None, creer=True):
     donnees.update(_partie(ntfy if ntfy is not None else base, CLES_NTFY))
     donnees.update(_partie(reglages if reglages is not None else base, CLES_REGLAGES))
     config = valider_config(donnees)
+    # Réglage apparu avec le second capteur : une installation qui l'a déjà branché
+    # (vide.csv existe) passe à 2, les autres restent à 1.
+    sans_nombre = "capteurs" not in donnees
+    if sans_nombre and os.path.exists(chemin_csv2(config, os.path.dirname(c_config))):
+        config["capteurs"]["nombre"] = 2
 
     if creer:
         try:
             if ntfy is None and ntfy_lisible:
                 enregistrer_ntfy(config, c_config)
-            if reglages is None:
+            if reglages is None or sans_nombre:
                 enregistrer_reglages(config, c_config)
             if nouveau or any(k in base for k in CLES_NTFY + CLES_REGLAGES):
                 enregistrer_base(config, c_config)
@@ -407,6 +423,7 @@ def vue_publique(config):
         "alertes_systeme": config["alertes_systeme"],
         "couleurs": config["couleurs"],
         "analyse": config["analyse"],
+        "capteurs": config["capteurs"],
         "nom_capteur1": NOM_CAPTEUR1,
         "nom_capteur2": NOM_CAPTEUR2,
         "mot_de_passe_defini": bool(config["mot_de_passe_hash"]),

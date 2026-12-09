@@ -189,15 +189,18 @@ class TestApi(unittest.TestCase):
                 self.assertEqual(r.status_code, 400)
                 self.assertTrue(r.get_json()["message"])
 
-    def ecrire_capteur2(self):
+    def ecrire_capteur2(self, nombre=2):
+        if nombre == 2:
+            self.assertEqual(self.post({"capteurs": {"nombre": 2}}, auth("secret123")).status_code, 200)
         with open(os.path.join(self.dossier.name, "vide.csv"), "w") as f:
             f.write("Date et Heure,Temperature_C,Humidite_Pct\n")
             for i in range(20, 40):
                 f.write(f"2026-11-12 10:{i:02d}:00,15.0,81.0\n")
 
     def test_second_capteur_absent(self):
-        data = self.client.get("/api").get_json()
-        self.assertEqual(data["capteur2"]["mesures"], [])
+        # Réglé à 1 : vide.csv est ignoré même s'il existe
+        self.ecrire_capteur2(nombre=1)
+        self.assertIsNone(self.client.get("/api").get_json()["capteur2"])
         maintenant = datetime(2026, 11, 12, 10, 39, 30).timestamp()
         with mock.patch.object(dashboard.time, "time", return_value=maintenant):
             self.assertNotIn("temp2", self.client.get("/api/courbe/24h").get_json()[0])
@@ -205,6 +208,13 @@ class TestApi(unittest.TestCase):
                             precision="10min").get_data(as_text=True)
         self.assertNotIn("vide_", texte)
         self.assertIsNone(self.client.get("/api/analyse").get_json()["capteur2"])
+
+    def test_deux_capteurs_sans_mesure_du_second(self):
+        self.post({"capteurs": {"nombre": 2}}, auth("secret123"))
+        self.assertEqual(self.client.get("/api").get_json()["capteur2"]["mesures"], [])
+        c2 = self.client.get("/api/analyse").get_json()["capteur2"]
+        self.assertIsNone(c2["stats"]["24h"])
+        self.assertEqual(self.post({"capteurs": {"nombre": 3}}, auth("secret123")).status_code, 400)
 
     def test_second_capteur(self):
         self.ecrire_capteur2()

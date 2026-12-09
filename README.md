@@ -142,12 +142,14 @@ Sur le schéma, les points marquent les jonctions : chaque fil du second capteur
 | | SDA (`SAA/RH`) | SDA ou A4 | A4 |
 | | **AD** | **VIN de ce capteur** | **VIN de ce capteur** |
 
+- **Activer** : **⚙️ Paramètres → Capteurs et alertes → Nombre de capteurs : 2** (mot de passe), ou `capteurs.nombre` dans `reglages/reglages.json`. PloufNAS ne devine pas ce qui est branché : c'est ce réglage qui décide de l'affichage et des alertes. Une installation qui avait déjà un `vide.csv` avant ce réglage passe automatiquement à 2.
 - **Câble** : jusqu'à 3 m environ (le bus tourne à 50 kHz). Utilisez des paires torsadées, par exemple un câble Ethernet : SCL avec GND sur une paire, SDA avec VIN sur une autre.
 - **Nom** : il s'appelle « Vide technique » dans PloufNAS, et le premier « Niche » (`NOM_CAPTEUR2` et `NOM_CAPTEUR1` dans `config.py`).
 - **Écran** : tant que le second capteur n'a jamais répondu, l'affichage reste celui d'origine (`T:` / `H:`). Dès qu'il répond, une ligne par capteur : `N 18.3C  62.1%` puis `V 12.2C  81.0%`.
-- **Mesures** : enregistrées dans `vide.csv`, au même format et à côté de `climat.csv`. Elles s'affichent dans le dashboard (valeurs encadrées en pointillés, courbes en pointillés) et s'ajoutent à l'export CSV.
-- **Alertes** : humidité au-dessus de `seuils.hum_vide_max` (80 % par défaut : au-delà pendant des jours, risque de moisissure), et plus aucune mesure de ce capteur depuis 15 minutes. Cette dernière alerte n'existe que si `vide.csv` existe : pour retirer définitivement le second capteur, supprimez ce fichier (ou renommez-le).
-- **Sans second capteur**, rien ne change : le croquis le cherche toutes les 30 secondes sans gêner le premier.
+- **Mesures** : enregistrées dans `vide.csv`, au même format et à côté de `climat.csv` (toujours, même réglé à 1 capteur : rien n'est perdu si vous repassez à 2). Avec 2 capteurs, elles s'affichent dans le dashboard (valeurs encadrées en pointillés, courbes en pointillés) et s'ajoutent à l'export CSV.
+- **Alertes** (avec 2 capteurs) : humidité au-dessus de `seuils.hum_vide_max` (80 % par défaut : au-delà pendant des jours, risque de moisissure), et plus aucune mesure de ce capteur depuis 15 minutes, y compris s'il n'a jamais répondu.
+- **Retirer le second capteur** : repassez à 1 capteur. Il disparaît du dashboard, de l'export et des alertes ; `vide.csv` reste sur le NAS.
+- **Sans second capteur** (1 capteur, réglage par défaut), rien ne change : le croquis le cherche toutes les 30 secondes sans gêner le premier.
 
 - **Tester le câblage** : le croquis `arduino/test_i2c/test_i2c.ino` liste les composants présents sur le bus I2C et lit les capteurs en `0x44` et `0x45` toutes les 2 secondes, en comptant les erreurs (moniteur série à 9600 bauds). C'est un croquis de test : PloufNAS ne reçoit aucune mesure tant qu'il est en place, retéléversez ensuite `sht31_nas_monitor.ino`.
 
@@ -310,7 +312,7 @@ ls -la "${MON:?}" "${MON:?}/static"
 |---|---|---|
 | `config.json` | port série, fichier CSV, empreinte du mot de passe, section `dashboard` | lecture |
 | `ntfy.json` | adresse ntfy (avec votre topic) et jeton | aucun |
-| `reglages/reglages.json` | seuils, alertes, couleurs et début de l'analyse | lecture et écriture |
+| `reglages/reglages.json` | seuils, alertes, couleurs, début de l'analyse et nombre de capteurs | lecture et écriture |
 
 Les chemins sont relatifs au dossier `monitoring` : vous n'avez pas à y recopier l'UUID.
 
@@ -435,6 +437,15 @@ Pour trouver l'IP du NAS : `hostname -I`.
 
 Le bouton **?**, à droite de **⚙️ Paramètres**, ouvre une aide résumée du dashboard (affichage, alertes, paramètres, dépannage).
 
+**⚙️ Paramètres** est découpé en sections repliables :
+
+| Section | Contenu | Enregistré |
+|---|---|---|
+| **Affichage** | mode, composants, affichage du second capteur, thème | dans ce navigateur, sans mot de passe |
+| **Capteurs et alertes** | nombre de capteurs (1 ou 2), seuils climat, alertes système | sur le NAS, mot de passe |
+| **Mesures** | couleurs du graphique, début de l'analyse | sur le NAS, mot de passe |
+| **Export CSV** | téléchargement des mesures | rien (lecture seule) |
+
 Ce que signifie l'affichage :
 
 | Affichage | Signification |
@@ -463,9 +474,9 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 - **Condensation** : la plus petite marge entre la température et le point de rosée (0 °C = condensation), et le point de rosée moyen.
 - **Eau dans l'air** : humidité absolue comparée à celle de la niche (« comme », « plus que » ou « moins que », à 0,3 g/m³ près, la précision du capteur). Plus d'eau que dans la niche : elle vient sans doute du mur.
 
-Les dépassements de son seuil d'humidité apparaissent aussi dans **Événements récents**. **⚙️ Paramètres → Second capteur** choisit l'affichage : statistiques et carte (par défaut), statistiques seulement ou carte seulement (propre à chaque navigateur).
+Les dépassements de son seuil d'humidité apparaissent aussi dans **Événements récents**. **⚙️ Paramètres → Affichage → Second capteur** choisit l'affichage : statistiques et carte (par défaut), statistiques seulement ou carte seulement (propre à chaque navigateur).
 
-Après un déplacement du capteur, réglez **⚙️ Paramètres → Analyse des mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
+Après un déplacement du capteur, réglez **⚙️ Paramètres → Mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
 
 **Export des données** (⚙️ Paramètres, sans mot de passe) : télécharge un fichier CSV standard (virgule comme séparateur, point décimal, UTF-8).
 
@@ -619,9 +630,9 @@ Une fois que tout fonctionne, vous pouvez supprimer `$MON/alertes.json` et, apr�
 
 ### Seuils et fichiers
 
-Les seuils se règlent dans le panneau **⚙️ Paramètres** du dashboard (section « Alertes climat », mot de passe requis) ou dans `reglages/reglages.json`. Ils sont pris en compte **sans redémarrer** le service : `monitor_climat.py` relit les fichiers de configuration dès qu'ils changent. Une configuration invalide est ignorée (l'ancienne reste active) et signalée dans `journalctl`.
+Les seuils se règlent dans le panneau **⚙️ Paramètres** du dashboard (section « Capteurs et alertes », mot de passe requis) ou dans `reglages/reglages.json`. Ils sont pris en compte **sans redémarrer** le service : `monitor_climat.py` relit les fichiers de configuration dès qu'ils changent. Une configuration invalide est ignorée (l'ancienne reste active) et signalée dans `journalctl`.
 
-Paramètres (`seuils.*` et `analyse.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`, les autres dans `config.json`) :
+Paramètres (`seuils.*`, `analyse.*` et `capteurs.*` dans `reglages/reglages.json`, `ntfy_*` dans `ntfy.json`, les autres dans `config.json`) :
 
 | Paramètre | Description | Valeur par défaut |
 |---|---|---|
@@ -630,6 +641,7 @@ Paramètres (`seuils.*` et `analyse.*` dans `reglages/reglages.json`, `ntfy_*` d
 | `seuils.temp_hysteresis` | Écart sous le seuil avant le retour à la normale (température) | `1.0` (°C) |
 | `seuils.hum_hysteresis` | Écart sous le seuil avant le retour à la normale (humidité) | `2.0` (%) |
 | `seuils.hum_vide_max` | Seuil d'humidité du [second capteur](#second-capteur-optionnel) (%) | `80.0` |
+| `capteurs.nombre` | `1` ou `2` : le [second capteur](#second-capteur-optionnel) est affiché et surveillé seulement avec `2` | `1` (`2` si `vide.csv` existait déjà) |
 | `analyse.debut` | Les mesures antérieures sont ignorées par l'analyse (`AAAA-MM-JJTHH:MM`, heure du NAS) | vide (tout l'historique) |
 | `ntfy_url` | URL ntfy + topic | `http://localhost:8080/VOTRE-TOPIC` |
 | `ntfy_jeton` | Jeton d'accès ntfy, à enregistrer avec `sudo python3 config.py --jeton-ntfy` (facultatif) | vide (pas d'authentification) |
@@ -638,7 +650,7 @@ Paramètres (`seuils.*` et `analyse.*` dans `reglages/reglages.json`, `ntfy_*` d
 
 ### Alertes système
 
-Panneau ⚙️ Paramètres → « Alertes système », ou `alertes_systeme` dans `reglages/reglages.json` :
+Panneau ⚙️ Paramètres → « Capteurs et alertes », ou `alertes_systeme` dans `reglages/reglages.json` :
 
 | Alerte | Déclenchement | Retour à la normale |
 |---|---|---|
@@ -856,7 +868,8 @@ Premier réflexe : `journalctl -u monitor-climat -n 50 --no-pager` (collecteur) 
 | Plus aucune mesure alors que le port est ouvert (souvent après un redémarrage du NAS) | Le collecteur redémarre l'Arduino tout seul (« L'Arduino ne répond plus » dans `journalctl -u monitor-climat`). Si rien ne revient : débranchez et rebranchez le câble USB de l'Arduino |
 | « L'Arduino signale une erreur de lecture du capteur » | Le SHT31 ne répond pas : vérifiez son câblage (SDA/SCL, 3.3V) |
 | Données illisibles | Baudrate 9600 ? Droits série (`dialout`) ? |
-| Second capteur absent du dashboard et de l'écran | Pont AD → VIN fait sur **ce** capteur ? Câblage (mêmes fils que le premier) ? Le croquis `arduino/test_i2c` doit voir `0x44` et `0x45` ([Second capteur](#second-capteur-optionnel)) |
+| Second capteur absent du dashboard | Nombre de capteurs réglé à 2 (**⚙️ Paramètres → Capteurs et alertes**) ? |
+| Second capteur affiché « -- » ou grisé, absent de l'écran | Pont AD → VIN fait sur **ce** capteur ? Câblage (mêmes fils que le premier) ? Le croquis `arduino/test_i2c` doit voir `0x44` et `0x45` ([Second capteur](#second-capteur-optionnel)) |
 | Valeurs du second capteur encadrées mais grisées | Il ne répond plus : câble trop long ou mal serré, pont AD défait. L'alerte `[URGENT] Plus de donnees du vide technique` part au bout de 15 minutes |
 | CSV vide | `journalctl -u monitor-climat -n 50` |
 

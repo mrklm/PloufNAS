@@ -28,7 +28,7 @@ let horodatages = [];                // date complète de chaque point, pour l'i
 let motDePasse = null;          // gardé en mémoire le temps de la page uniquement
 let seuils = { temp_max: 30, hum_max: 80 };
 let nomsCapteurs = ['Niche', 'Vide technique'];   // remplacés par ceux du NAS
-let avecCapteur2 = false;          // le second capteur a-t-il des mesures ?
+let avecCapteur2 = false;          // nombre de capteurs réglé à 2 sur le NAS ?
 let configNAS = null;           // derniers réglages reçus du NAS (pour annuler les modifications)
 let etatNAS = null;             // ces réglages tels que le formulaire les relit (pour comparer)
 let motDePasseDefini = true;    // un mot de passe existe-t-il sur le NAS ?
@@ -230,15 +230,15 @@ function majEtatEnregistrement() {
     if (etatNAS === null) {
         aide = 'Réglages du NAS non chargés (NAS injoignable) : seul l\'affichage peut être modifié.';
     } else if (!motDePasseDefini) {
-        aide = 'Aucun mot de passe défini sur le NAS : les seuils, les alertes, les couleurs et le '
-             + 'début de l\'analyse ne peuvent pas être modifiés. Sur le NAS : sudo python3 config.py --mot-de-passe';
+        aide = 'Aucun mot de passe défini sur le NAS : les sections « Capteurs et alertes » et '
+             + '« Mesures » ne peuvent pas être modifiées. Sur le NAS : sudo python3 config.py --mot-de-passe';
     } else if (manquant) {
         aide = 'Mot de passe obligatoire pour enregistrer ces modifications sur le NAS.';
     } else if (modifie && !saisi) {
         aide = 'Mot de passe déjà saisi sur cette page.';
     } else {
-        aide = 'Nécessaire pour modifier les seuils, les alertes, les couleurs et le début de l\'analyse '
-             + '(enregistrés sur le NAS).';
+        aide = 'Nécessaire pour enregistrer les sections « Capteurs et alertes » et « Mesures » '
+             + '(réglages du NAS).';
     }
     document.getElementById('passwordHint').textContent = aide;
 }
@@ -361,8 +361,17 @@ function lireReglagesFormulaire() {
         },
         // Le sélecteur de couleur renvoie des minuscules, le NAS des majuscules
         couleurs: { temperature: tempColor.toUpperCase(), humidity: humColor.toUpperCase() },
-        analyse: { debut: document.getElementById('debutAnalyse').value }
+        analyse: { debut: document.getElementById('debutAnalyse').value },
+        capteurs: { nombre: entier('nombreCapteurs') }
     };
+}
+
+// Réglages propres au second capteur : visibles seulement avec 2 capteurs
+function majFormulaireCapteurs() {
+    const deux = document.getElementById('nombreCapteurs').value === '2';
+    for (const id of ['ligneSeuilHumVide', 'aideSeuilHumVide', 'reglageAffichageCapteur2']) {
+        document.getElementById(id).hidden = !deux;
+    }
 }
 
 function remplirFormulaire(data) {
@@ -407,6 +416,8 @@ function remplirFormulaire(data) {
         document.getElementById('humColorText').value = humColor.toUpperCase();
     }
     if (data.analyse) document.getElementById('debutAnalyse').value = data.analyse.debut;
+    if (data.capteurs) document.getElementById('nombreCapteurs').value = String(data.capteurs.nombre);
+    majFormulaireCapteurs();
     if (typeof data.mot_de_passe_defini === 'boolean') motDePasseDefini = data.mot_de_passe_defini;
     applyColors();
     // Référence pour savoir si l'utilisateur a modifié les réglages du NAS
@@ -432,6 +443,7 @@ async function saveConfig() {
             return { ok: false, code: res.status, message: data.message || ('Erreur ' + res.status) };
         }
         remplirFormulaire(data);
+        updateData();      // nombre de capteurs
         updateSysteme();   // recolore les valeurs selon les nouveaux seuils
         updateAnalyse();   // seuils et début de l'analyse
         updateCourbe();
@@ -626,16 +638,17 @@ function choisirPeriode(p) {
     }
 }
 
-// Second capteur : ses valeurs s'affichent dès qu'il a enregistré des mesures
+// Second capteur : affiché si le nombre de capteurs réglé est 2 (null sinon),
+// grisé s'il n'envoie rien
 function afficherCapteur2(etat2) {
-    const mesures = (etat2 && etat2.mesures) || [];
-    avecCapteur2 = mesures.length > 0;
+    avecCapteur2 = !!etat2;
     document.getElementById('valeurs2').hidden = !avecCapteur2;
     document.getElementById('nomCapteur1').hidden = !avecCapteur2;
     if (!avecCapteur2) return;
+    const mesures = etat2.mesures || [];
     const last = mesures[mesures.length - 1];
-    document.getElementById('temp2').innerText = formaterNombre(last.temp) + ' °C';
-    document.getElementById('hum2').innerText = formaterNombre(last.hum) + ' %';
+    document.getElementById('temp2').innerText = (last ? formaterNombre(last.temp) : '--') + ' °C';
+    document.getElementById('hum2').innerText = (last ? formaterNombre(last.hum) : '--') + ' %';
     document.getElementById('valeurs2').classList.toggle('perime', !etat2.a_jour);
 }
 
@@ -1008,6 +1021,7 @@ document.getElementById('openSettings').addEventListener('click', openSettings);
 document.getElementById('closeSettings').addEventListener('click', closeSettings);
 document.getElementById('applySettings').addEventListener('click', applySettings);
 document.getElementById('exportPeriode').addEventListener('change', majExportDates);
+document.getElementById('nombreCapteurs').addEventListener('change', majFormulaireCapteurs);
 document.getElementById('exportCsv').addEventListener('click', exporterCsv);
 document.getElementById('openHelp').addEventListener('click', openHelp);
 document.getElementById('closeHelp').addEventListener('click', closeHelp);

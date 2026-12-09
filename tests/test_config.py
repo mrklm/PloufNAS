@@ -119,7 +119,22 @@ class TestFichier(unittest.TestCase):
         self.assertEqual(self.mode("ntfy"), 0o600)
         self.assertEqual(self.mode("reglages"), 0o644)
         self.assertEqual(set(self.lire("ntfy")), {"ntfy_url", "ntfy_jeton"})
-        self.assertEqual(set(self.lire("reglages")), {"seuils", "alertes_systeme", "couleurs", "analyse"})
+        self.assertEqual(set(self.lire("reglages")),
+                         {"seuils", "alertes_systeme", "couleurs", "analyse", "capteurs"})
+
+    def test_nombre_de_capteurs_deduit_une_seule_fois(self):
+        # Installation d'avant ce réglage, avec un second capteur déjà branché
+        config.charger(self.chemin)
+        reglages = self.lire("reglages")
+        del reglages["capteurs"]
+        with open(os.path.join(self.dossier.name, "reglages", "reglages.json"), "w") as f:
+            json.dump(reglages, f)
+        open(os.path.join(self.dossier.name, "vide.csv"), "w").close()
+        self.assertEqual(config.charger(self.chemin)["capteurs"]["nombre"], 2)
+        self.assertEqual(self.lire("reglages")["capteurs"], {"nombre": 2})
+        # Ensuite, le réglage enregistré prime
+        os.remove(os.path.join(self.dossier.name, "vide.csv"))
+        self.assertEqual(config.charger(self.chemin)["capteurs"]["nombre"], 2)
         self.assertFalse(set(self.lire("config")) & set(config.CLES_NTFY + config.CLES_REGLAGES))
 
     def test_repartition_d_un_ancien_config_json(self):

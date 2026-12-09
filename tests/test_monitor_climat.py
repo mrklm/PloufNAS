@@ -107,18 +107,23 @@ class TestLigneCapteur2(unittest.TestCase):
 
 
 class TestSurveillanceCapteur2(unittest.TestCase):
-    def nouvelle(self, connu):
+    def nouvelle(self, nombre=2):
         notif, horloge = NotifierFactice(), HorlogeFactice()
-        return mc.SurveillanceCapteur2(connu, notifier=notif, horloge=horloge), notif, horloge
+        patch = mock.patch.object(mc, "NB_CAPTEURS", nombre)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return mc.SurveillanceCapteur2(notifier=notif, horloge=horloge), notif, horloge
 
-    def test_jamais_vu_pas_d_alerte(self):
-        s, notif, horloge = self.nouvelle(connu=False)
+    def test_un_seul_capteur_pas_d_alerte(self):
+        s, notif, horloge = self.nouvelle(nombre=1)
+        s.enregistrer_mesure(15.0, 95.0)
         horloge.t += 3600
         s.verifier_silence()
         self.assertEqual(notif.titres, [])
 
-    def test_connu_puis_muet(self):
-        s, notif, horloge = self.nouvelle(connu=True)
+    def test_muet(self):
+        # Réglé à 2 : un capteur qui n'a jamais répondu est aussi signalé
+        s, notif, horloge = self.nouvelle()
         horloge.t += mc.DELAI_SANS_DONNEES + 1
         s.verifier_silence()
         s.verifier_silence()
@@ -128,14 +133,13 @@ class TestSurveillanceCapteur2(unittest.TestCase):
                                         "[OK] Capteur du vide technique operationnel"])
 
     def test_humidite(self):
-        s, notif, _ = self.nouvelle(connu=False)
+        s, notif, _ = self.nouvelle()
         with mock.patch.object(mc, "HUM_VIDE_MAX", 80.0), mock.patch.object(mc, "HUM_HYSTERESIS", 2.0):
             s.enregistrer_mesure(15.0, 81.0)
             s.enregistrer_mesure(15.0, 79.0)      # hystérésis : toujours en alerte
             s.enregistrer_mesure(15.0, 77.5)
         self.assertEqual(notif.titres, ["[ALERTE] Humidite vide technique",
                                         "[OK] Humidite vide technique revenue a la normale"])
-        self.assertTrue(s.connu)
 
 
 class TestSeuils(unittest.TestCase):

@@ -123,6 +123,7 @@ Le Nano n'a qu'une broche A4 et une broche A5 : les fils SDA du capteur et de l'
 - Les broches AD et AL du SHT31 restent non connectées : le capteur garde son adresse I2C par défaut, `0x44`.
 - **Sans écran**, ne branchez que le SHT31 : le croquis reste le même, il n'y a rien à modifier.
 - L'écran est attendu à l'adresse `0x3F`. S'il reste vide (certains modules sont en `0x27`), changez l'adresse dans `LiquidCrystal_I2C lcd(0x3F, 16, 2);` en haut du croquis.
+- **Tester le câblage** : le croquis `arduino/test_i2c/test_i2c.ino` liste les composants présents sur le bus I2C et lit les capteurs en `0x44` et `0x45` toutes les 2 secondes, en comptant les erreurs (moniteur série à 9600 bauds). C'est un croquis de test : PloufNAS ne reçoit aucune mesure tant qu'il est en place, retéléversez ensuite `sht31_nas_monitor.ino`.
 
 ---
 

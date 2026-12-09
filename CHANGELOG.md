@@ -8,6 +8,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Arduino : croquis de test du bus I2C (`arduino/test_i2c`), pour vérifier le câblage d'un
+  second capteur SHT31 (adresse 0x45)
 - Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec
   humidité absolue, point de rosée et légende d'interprétation en tête du fichier
 

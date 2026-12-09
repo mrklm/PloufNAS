@@ -13,6 +13,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   le dashboard (valeurs et courbes en pointillés) et dans l'export CSV ; alertes d'humidité
   (seuil réglable, 80 % par défaut) et de perte des mesures
 - Arduino : avec deux capteurs, l'écran affiche une ligne par capteur (N et V)
+- README : schéma de câblage avec deux capteurs ; README et aide du dashboard complétés
+  (second capteur, ouvertures de porte)
 - Dashboard : second capteur dans les statistiques, carte « Vide technique » (durée au-dessus du
   seuil d'humidité, marge avant condensation, eau dans l'air comparée à la niche) et
   dépassements dans les événements ; affichage au choix dans les paramètres

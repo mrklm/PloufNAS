@@ -342,14 +342,16 @@
                 <h3>PloufNAS en bref</h3>
                 <p>PloufNAS surveille la température et l'humidité autour de votre NAS (capteur
                 SHT31 relié à un Arduino), ainsi que la température du processeur et l'état des
-                disques. En cas de problème, il vous prévient par une notification ntfy sur votre
-                téléphone.</p>
+                disques. Un second capteur, facultatif, peut surveiller un autre endroit (vide
+                technique). En cas de problème, il vous prévient par une notification ntfy sur
+                votre téléphone.</p>
             </div>
 
             <div class="section">
                 <h3>Le tableau de bord</h3>
                 <ul>
-                    <li>En haut : la dernière mesure du capteur. Le graphique montre les
+                    <li>En haut : la dernière mesure de chaque capteur (le second est encadré
+                        de pointillés, ses courbes aussi). Le graphique montre les
                         30 dernières mesures (une par minute), ou les moyennes sur 24 heures
                         (un point toutes les 10 min) ou 7 jours (un point par heure).</li>
                     <li>Mode complet : affiche aussi les disques et le processeur. Survolez-les pour
@@ -384,6 +386,9 @@
                 <ul>
                     <li>Température ou humidité au-dessus du seuil, ou plus aucune mesure du
                         capteur pendant 15 minutes.</li>
+                    <li>Second capteur : humidité au-dessus de son propre seuil, ou plus aucune
+                        mesure pendant 15 minutes.</li>
+                    <li>Les ouvertures de porte ne déclenchent aucune alerte.</li>
                     <li>Processeur ou disque trop chaud, état SMART dégradé, disque disparu ou qui
                         ne répond plus.</li>
                     <li>Une notification est envoyée quand le problème apparaît, puis quand tout
@@ -394,12 +399,14 @@
             <div class="section">
                 <h3>Les paramètres</h3>
                 <ul>
-                    <li>Affichage (mode, composants, thème) : propre à ce navigateur, sans mot de
-                        passe.</li>
+                    <li>Affichage (mode, composants, second capteur, thème) : propre à ce
+                        navigateur, sans mot de passe.</li>
                     <li>Seuils, alertes, couleurs et début de l'analyse : enregistrés sur le NAS, mot de passe
                         obligatoire. Ils s'appliquent aussitôt, sans redémarrage.</li>
                     <li>Export des données : fichier CSV des mesures (moyennes au choix), avec
-                        l'humidité absolue et le point de rosée calculés, sans mot de passe.</li>
+                        l'humidité absolue et le point de rosée calculés, le second capteur s'il a
+                        mesuré, et une colonne « ouverture » (1 pendant une ouverture de porte),
+                        sans mot de passe.</li>
                     <li>Le mot de passe se définit sur le NAS :
                         <code>sudo python3 config.py --mot-de-passe</code>. Après 5 essais
                         incorrects, l'accès est bloqué 15 minutes.</li>
@@ -411,6 +418,8 @@
                 <ul>
                     <li>« Relevé matériel indisponible » : le service de surveillance est arrêté
                         (<code>systemctl status monitor-climat</code> sur le NAS).</li>
+                    <li>Second capteur absent ou grisé : vérifiez son câblage et le pont AD → VIN
+                        sur ce capteur (adresse 0x45).</li>
                     <li>Aucune notification : vérifiez que ntfy fonctionne sur le NAS et que le
                         téléphone est abonné au bon topic.</li>
                     <li>Documentation complète :

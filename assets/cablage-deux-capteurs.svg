@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1250" width="1000" height="1250" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Câblage PloufNAS sur Arduino Uno R3 : deux capteurs SHT31 et écran LCD I2C</title>
+<rect x="0" y="0" width="1000" height="1250" rx="14" fill="#FFFFFF"/>
+<path d="M110 338 q0 -8 8 -8 H593.75 l11 11 V425 l19 19 V685.05 l-19 19 V722.05 q0 8 -8 8 H118 q-8 0 -8 -8 Z" fill="#00878F" stroke="#005C61" stroke-width="2"/>
+<circle cx="215" cy="711.3" r="10" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="224.75" cy="349.8" r="10" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="605.75" cy="673.05" r="10" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="605.75" cy="463.8" r="10" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<rect x="62.75" y="402" width="120" height="90" rx="3" fill="#C4C8CE" stroke="#80868B" stroke-width="2"/>
+<text x="122.75" y="444" font-size="15" fill="#3C4043" text-anchor="middle" font-weight="700">USB</text>
+<text x="122.75" y="461" font-size="12" fill="#3C4043" text-anchor="middle">vers le NAS</text>
+<rect x="96.5" y="638.05" width="99" height="67.5" rx="3" fill="#202124"/>
+<text x="146" y="676.05" font-size="10" fill="#BDC1C6" text-anchor="middle">alim. (inutile)</text>
+<rect x="342.5" y="575.05" width="262.5" height="62" rx="3" fill="#202124"/>
+<circle cx="357.5" cy="606.05" r="5" fill="#3C4043"/>
+<text x="473.75" y="611.05" font-size="13" fill="#BDC1C6" text-anchor="middle">ATmega328P</text>
+<rect x="351.5" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="351.5" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="370.1" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="370.1" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="388.7" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="388.7" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="407.3" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="407.3" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="425.9" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="425.9" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="444.5" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="444.5" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="463.1" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="463.1" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="481.7" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="481.7" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="500.3" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="500.3" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="518.9" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="518.9" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="537.5" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="537.5" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="556.1" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="556.1" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="574.7" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="574.7" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="593.3" y="569.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<rect x="593.3" y="637.05" width="7" height="6" rx="0" fill="#BDC1C6"/>
+<text x="440" y="495" font-size="26" fill="#FFFFFF" text-anchor="middle" font-weight="700">Arduino UNO R3</text>
+<rect x="248.75" y="505" width="33.75" height="70" rx="14" fill="#DADCE0" stroke="#80868B" stroke-width="1"/>
+<rect x="241.47" y="339.55" width="190.5" height="19" rx="2" fill="#202124"/>
+<rect x="246.97" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="242.97" y="365.05" width="16" height="33.5" rx="3" fill="#188038" stroke="#FFFFFF" stroke-width="1"/>
+<text x="255.47" y="394.55" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 255.47 394.55)">SCL</text>
+<rect x="266.02" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="262.02" y="365.05" width="16" height="33.5" rx="3" fill="#1A73E8" stroke="#FFFFFF" stroke-width="1"/>
+<text x="274.52" y="394.55" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 274.52 394.55)">SDA</text>
+<rect x="285.07" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="293.07" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 293.07 365.05)">AREF</text>
+<rect x="304.12" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="300.12" y="365.05" width="16" height="33.5" rx="3" fill="#202124" stroke="#FFFFFF" stroke-width="1"/>
+<text x="312.62" y="394.55" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 312.62 394.55)">GND</text>
+<rect x="323.17" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="331.17" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 331.17 365.05)">13</text>
+<rect x="342.22" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="350.22" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 350.22 365.05)">12</text>
+<rect x="361.27" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="369.27" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 369.27 365.05)">~11</text>
+<rect x="380.32" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="388.32" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 388.32 365.05)">~10</text>
+<rect x="399.37" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="407.37" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 407.37 365.05)">~9</text>
+<rect x="418.42" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="426.42" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 426.42 365.05)">8</text>
+<rect x="443.4" y="339.55" width="152.4" height="19" rx="2" fill="#202124"/>
+<rect x="448.9" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="456.9" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 456.9 365.05)">7</text>
+<rect x="467.95" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="475.95" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 475.95 365.05)">~6</text>
+<rect x="487" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="495" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 495 365.05)">~5</text>
+<rect x="506.05" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="514.05" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 514.05 365.05)">4</text>
+<rect x="525.1" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="533.1" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 533.1 365.05)">~3</text>
+<rect x="544.15" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="552.15" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 552.15 365.05)">2</text>
+<rect x="563.2" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="571.2" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 571.2 365.05)">TX 1</text>
+<rect x="582.25" y="345.05" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="590.25" y="365.05" font-size="11" fill="#E0F2F3" text-anchor="end" transform="rotate(-90 590.25 365.05)">RX 0</text>
+<rect x="310.05" y="701.5" width="152.4" height="19" rx="2" fill="#202124"/>
+<rect x="315.55" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="323.55" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 323.55 695)"></text>
+<rect x="334.6" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="342.6" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 342.6 695)">IOREF</text>
+<rect x="353.65" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="361.65" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 361.65 695)">RESET</text>
+<rect x="372.7" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="368.7" y="653" width="16" height="42" rx="3" fill="#E8710A" stroke="#FFFFFF" stroke-width="1"/>
+<text x="381.2" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 381.2 691)">3.3V</text>
+<rect x="391.75" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="387.75" y="670" width="16" height="25" rx="3" fill="#D93025" stroke="#FFFFFF" stroke-width="1"/>
+<text x="400.25" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 400.25 691)">5V</text>
+<rect x="410.8" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="406.8" y="661.5" width="16" height="33.5" rx="3" fill="#202124" stroke="#FFFFFF" stroke-width="1"/>
+<text x="419.3" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 419.3 691)">GND</text>
+<rect x="429.85" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="437.85" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 437.85 695)">GND</text>
+<rect x="448.9" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="456.9" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 456.9 695)">VIN</text>
+<rect x="481.5" y="701.5" width="114.3" height="19" rx="2" fill="#202124"/>
+<rect x="487" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="495" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 495 695)">A0</text>
+<rect x="506.05" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="514.05" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 514.05 695)">A1</text>
+<rect x="525.1" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="533.1" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 533.1 695)">A2</text>
+<rect x="544.15" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<text x="552.15" y="695" font-size="11" fill="#E0F2F3" text-anchor="start" transform="rotate(-90 552.15 695)">A3</text>
+<rect x="563.2" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="559.2" y="670" width="16" height="25" rx="3" fill="#1A73E8" stroke="#FFFFFF" stroke-width="1"/>
+<text x="571.7" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 571.7 691)">A4</text>
+<rect x="582.25" y="707" width="8" height="8" rx="0" fill="#5F6368"/>
+<rect x="578.25" y="670" width="16" height="25" rx="3" fill="#188038" stroke="#FFFFFF" stroke-width="1"/>
+<text x="590.75" y="691" font-size="12" fill="#FFFFFF" text-anchor="start" font-weight="700" transform="rotate(-90 590.75 691)">A5</text>
+<text x="241.25" y="422" font-size="13" fill="#FFFFFF" text-anchor="start" font-weight="700">SDA = A4 et SCL = A5 : mêmes signaux</text>
+<text x="241.25" y="440" font-size="12" fill="#E0F2F3" text-anchor="start">(des fils en Y sur A4 et A5 conviennent aussi)</text>
+<rect x="290" y="85" width="90" height="118" rx="4" fill="#202124"/>
+<rect x="360" y="45" width="470" height="205" rx="5" fill="#1E7B3A" stroke="#14532A" stroke-width="2"/>
+<rect x="392" y="83" width="406" height="132" rx="4" fill="#151515"/>
+<rect x="418" y="105" width="354" height="88" rx="3" fill="#2F55E8"/>
+<circle cx="373" cy="58" r="7" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="817" cy="58" r="7" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="373" cy="237" r="7" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="817" cy="237" r="7" fill="#FFFFFF" stroke="#C9A227" stroke-width="3"/>
+<circle cx="402" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="420" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="438" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="456" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="474" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="492" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="510" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="528" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="546" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="564" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="582" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="600" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="618" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="636" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="654" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<circle cx="672" cy="62" r="4.5" fill="#D8DCE2" stroke="#C9A227" stroke-width="1.5"/>
+<text x="436" y="143" font-size="30" fill="#FFFFFF" text-anchor="start" font-family="Consolas, Menlo, monospace" xml:space="preserve">N 18.3C  62.1%</text>
+<text x="436" y="180" font-size="30" fill="#FFFFFF" text-anchor="start" font-family="Consolas, Menlo, monospace" xml:space="preserve">V 12.2C  81.0%</text>
+<text x="595" y="235" font-size="13" fill="#FFFFFF" text-anchor="middle" font-weight="700">Écran LCD 16x2, vu de face</text>
+<rect x="290" y="97" width="10" height="10" rx="0" fill="#F2C14E"/>
+<rect x="308" y="92" width="42" height="20" rx="3" fill="#202124" stroke="#FFFFFF" stroke-width="1"/>
+<text x="329" y="106.5" font-size="12" fill="#FFFFFF" text-anchor="middle" font-weight="700">GND</text>
+<rect x="290" y="125" width="10" height="10" rx="0" fill="#F2C14E"/>
+<rect x="308" y="120" width="42" height="20" rx="3" fill="#D93025" stroke="#FFFFFF" stroke-width="1"/>
+<text x="329" y="134.5" font-size="12" fill="#FFFFFF" text-anchor="middle" font-weight="700">VCC</text>
+<rect x="290" y="153" width="10" height="10" rx="0" fill="#F2C14E"/>
+<rect x="308" y="148" width="42" height="20" rx="3" fill="#1A73E8" stroke="#FFFFFF" stroke-width="1"/>
+<text x="329" y="162.5" font-size="12" fill="#FFFFFF" text-anchor="middle" font-weight="700">SDA</text>
+<rect x="290" y="181" width="10" height="10" rx="0" fill="#F2C14E"/>
+<rect x="308" y="176" width="42" height="20" rx="3" fill="#188038" stroke="#FFFFFF" stroke-width="1"/>
+<text x="329" y="190.5" font-size="12" fill="#FFFFFF" text-anchor="middle" font-weight="700">SCL</text>
+<text x="352" y="59" font-size="11" fill="#5F6368" text-anchor="end">Module I2C soudé</text>
+<text x="352" y="73" font-size="11" fill="#5F6368" text-anchor="end">au dos (0x3F)</text>
+<rect x="470" y="13" width="250" height="24" rx="12" fill="#FFF4D6" stroke="#C9A227" stroke-width="1.5"/>
+<text x="595" y="30" font-size="13" fill="#5C4400" text-anchor="middle" font-weight="700">OPTIONNEL : affichage sur place</text>
+<rect x="770" y="440" width="200" height="180" rx="8" fill="#7B1FA2" stroke="#4A0072" stroke-width="2"/>
+<circle cx="930" cy="482" r="24" fill="#FFFFFF" stroke="#E0A82E" stroke-width="8"/>
+<rect x="888" y="536" width="42" height="44" rx="3" fill="#151515"/>
+<circle cx="909" cy="558" r="6" fill="#9AA0A6"/>
+<circle cx="954" cy="552" r="7" fill="#FFFFFF" stroke="#E0A82E" stroke-width="4"/>
+<circle cx="954" cy="586" r="7" fill="#FFFFFF" stroke="#E0A82E" stroke-width="4"/>
+<circle cx="790" cy="468" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="473.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">VIN</text>
+<circle cx="790" cy="509" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="514.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">GND</text>
+<circle cx="790" cy="550" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="555.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">SCL/T</text>
+<circle cx="790" cy="591" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="596.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">SAA/RH</text>
+<text x="870" y="410" font-size="15" fill="#202124" text-anchor="middle" font-weight="700">Capteur SHT31 n°1 (niche)</text>
+<text x="870" y="428" font-size="12" fill="#5F6368" text-anchor="middle">température / humidité (0x44)</text>
+<text x="870" y="642" font-size="12.5" fill="#202124" text-anchor="middle" font-weight="700">SCL/T = SCL  ·  SAA/RH = SDA</text>
+<text x="870" y="661" font-size="11" fill="#5F6368" text-anchor="middle">2 pastilles de droite (AD, AL) :</text>
+<text x="870" y="675" font-size="11" fill="#5F6368" text-anchor="middle">ne rien brancher</text>
+<path d="M395.75 741 L395.75 775 L38 775 L38 130 L266 130" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M395.75 711 L395.75 775 L38 775 L38 130 L296 130" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#D93025" stroke-width="4.5"/>
+<path d="M250.97 319.05 L250.97 186 L273.485 186" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M250.97 349.05 L250.97 186 L296 186" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#188038" stroke-width="4.5"/>
+<path d="M270.02 319.05 L270.02 158 L283.01 158" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M270.02 349.05 L270.02 158 L296 158" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1A73E8" stroke-width="4.5"/>
+<path d="M308.12 319.525 L308.12 290 L228 290 L228 102 L266 102" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M308.12 349.05 L308.12 290 L228 290 L228 102 L296 102" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#202124" stroke-width="4.5"/>
+<path d="M567.2 741 L567.2 805 L740 805 L740 591 L765 591" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M567.2 711 L567.2 805 L740 805 L740 591 L790 591" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1A73E8" stroke-width="4.5"/>
+<path d="M586.25 741 L586.25 788 L718 788 L718 550 L760 550" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M586.25 711 L586.25 788 L718 788 L718 550 L790 550" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#188038" stroke-width="4.5"/>
+<path d="M414.8 741 L414.8 771 L696 771 L696 509 L760 509" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M414.8 711 L414.8 771 L696 771 L696 509 L790 509" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#202124" stroke-width="4.5"/>
+<path d="M376.7 732.5 L376.7 754 L674 754 L674 468 L760 468" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M376.7 711 L376.7 754 L674 754 L674 468 L790 468" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#E8710A" stroke-width="4.5"/>
+<path d="M674 754 L674 968 L760 968" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M674 754 L674 968 L790 968" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#E8710A" stroke-width="4.5"/>
+<path d="M696 771 L696 1009 L760 1009" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M696 771 L696 1009 L790 1009" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#202124" stroke-width="4.5"/>
+<path d="M718 788 L718 1050 L760 1050" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M718 788 L718 1050 L790 1050" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#188038" stroke-width="4.5"/>
+<path d="M740 805 L740 1091 L760 1091" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M740 805 L740 1091 L790 1091" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#1A73E8" stroke-width="4.5"/>
+<rect x="770" y="940" width="200" height="180" rx="8" fill="#7B1FA2" stroke="#4A0072" stroke-width="2"/>
+<circle cx="930" cy="982" r="24" fill="#FFFFFF" stroke="#E0A82E" stroke-width="8"/>
+<rect x="888" y="1036" width="42" height="44" rx="3" fill="#151515"/>
+<circle cx="909" cy="1058" r="6" fill="#9AA0A6"/>
+<circle cx="954" cy="1052" r="7" fill="#FFFFFF" stroke="#E0A82E" stroke-width="4"/>
+<circle cx="954" cy="1086" r="7" fill="#FFFFFF" stroke="#E0A82E" stroke-width="4"/>
+<circle cx="790" cy="968" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="973.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">VIN</text>
+<circle cx="790" cy="1009" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="1014.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">GND</text>
+<circle cx="790" cy="1050" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="1055.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">SCL/T</text>
+<circle cx="790" cy="1091" r="8" fill="#FFFFFF" stroke="#E0A82E" stroke-width="5"/>
+<text x="806" y="1096.5" font-size="16" fill="#FFFFFF" text-anchor="start" font-weight="700">SAA/RH</text>
+<path d="M961 1052 L990 1052 L990 928 L790 928 L790 959" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#FFFFFF" stroke-width="9"/><path d="M961 1052 L990 1052 L990 928 L790 928 L790 959" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="#E8710A" stroke-width="4.5"/>
+<circle cx="674" cy="754" r="6.5" fill="#E8710A" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="696" cy="771" r="6.5" fill="#202124" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="718" cy="788" r="6.5" fill="#188038" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="740" cy="805" r="6.5" fill="#1A73E8" stroke="#FFFFFF" stroke-width="2"/>
+<text x="954" y="1040" font-size="11" fill="#FFFFFF" text-anchor="middle" font-weight="700">AD</text>
+<text x="954" y="1110" font-size="11" fill="#E0D0EA" text-anchor="middle">AL</text>
+<text x="880" y="916" font-size="12.5" fill="#E8710A" text-anchor="middle" font-weight="700">pont AD → VIN : adresse 0x45</text>
+<text x="870" y="862" font-size="15" fill="#202124" text-anchor="middle" font-weight="700">Capteur SHT31 n°2</text>
+<text x="870" y="880" font-size="12" fill="#5F6368" text-anchor="middle">vide technique (0x45)</text>
+<rect x="770" y="818" width="200" height="24" rx="12" fill="#FFF4D6" stroke="#C9A227" stroke-width="1.5"/>
+<text x="870" y="835" font-size="13" fill="#5C4400" text-anchor="middle" font-weight="700">OPTIONNEL</text>
+<text x="870" y="1142" font-size="12.5" fill="#202124" text-anchor="middle" font-weight="700">mêmes fils que le capteur n°1</text>
+<text x="870" y="1161" font-size="11" fill="#5F6368" text-anchor="middle">jusqu'à 3 m environ, en paires torsadées</text>
+<text x="870" y="1175" font-size="11" fill="#5F6368" text-anchor="middle">AL : ne rien brancher</text>
+<text x="40" y="900" font-size="14" fill="#202124" text-anchor="start" font-weight="700">Bus I2C partagé</text>
+<text x="40" y="920" font-size="12" fill="#5F6368" text-anchor="start">Les deux capteurs et l'écran sont branchés</text>
+<text x="40" y="937" font-size="12" fill="#5F6368" text-anchor="start">en parallèle sur les mêmes fils (points de jonction).</text>
+<text x="40" y="954" font-size="12" fill="#5F6368" text-anchor="start">Seule l'adresse les distingue : 0x44, 0x45 et 0x3F (écran).</text>
+<rect x="60" y="1219" width="26" height="6" rx="3" fill="#E8710A"/>
+<text x="93" y="1227" font-size="13" fill="#202124" text-anchor="start">3.3V (SHT31)</text>
+<rect x="240" y="1219" width="26" height="6" rx="3" fill="#D93025"/>
+<text x="273" y="1227" font-size="13" fill="#202124" text-anchor="start">5V (LCD, optionnel)</text>
+<rect x="420" y="1219" width="26" height="6" rx="3" fill="#202124"/>
+<text x="453" y="1227" font-size="13" fill="#202124" text-anchor="start">GND (masse)</text>
+<rect x="600" y="1219" width="26" height="6" rx="3" fill="#1A73E8"/>
+<text x="633" y="1227" font-size="13" fill="#202124" text-anchor="start">SDA (données)</text>
+<rect x="780" y="1219" width="26" height="6" rx="3" fill="#188038"/>
+<text x="813" y="1227" font-size="13" fill="#202124" text-anchor="start">SCL (horloge)</text>
+</svg>

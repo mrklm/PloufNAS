@@ -7,7 +7,7 @@
 
 Un NAS, comme tout ordinateur, possède des capteurs de température mais pas de capteur d'humidité !
 
-C'est pourquoi je vous propose un système complet et robuste de surveillance de la température et de l'humidité, connecté à un NAS OpenMediaVault (OMV). Ce projet combine un capteur SHT31 branché sur une carte Arduino, un stockage sécurisé sur RAID et un tableau de bord web personnalisé avec thèmes dynamiques et alertes push via serveur de notification ntfy (ici déployé avec Docker).
+C'est pourquoi je vous propose un système complet et robuste de surveillance de la température et de l'humidité, connecté à un NAS OpenMediaVault (OMV). Ce projet combine un capteur SHT31 (et un second en option, pour un autre endroit) branché sur une carte Arduino, un stockage sécurisé sur RAID et un tableau de bord web personnalisé avec thèmes dynamiques et alertes push via serveur de notification ntfy (ici déployé avec Docker).
 
 ![License](https://img.shields.io/badge/License-GPLv3-blue)
 
@@ -45,6 +45,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 
 **Mesures**
 - **Acquisition fiable** : lecture du capteur SHT31 (température + humidité) via Arduino.
+- **Second capteur (optionnel)** : un autre SHT31 sur les mêmes fils, pour surveiller un second endroit (par exemple un vide technique derrière une isolation).
 - **Stockage robuste** : enregistrement continu des données dans un fichier CSV sur le volume de stockage.
 - **Surveillance matérielle** : température et charge du CPU, température et état SMART de chaque disque. Les disques en veille ne sont jamais réveillés.
 
@@ -55,6 +56,7 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 **Dashboard**
 - **Dashboard Web** : interface légère en Flask + Chart.js (servie en local, fonctionne sans Internet), accessible sur tout le réseau local.
 - **Analyse des mesures** : courbes sur 30 min, 24 h ou 7 jours, minimum / moyenne / maximum, comparaison avec la veille et derniers événements (seuils dépassés, ouvertures de porte, coupures de mesures).
+- **Ouvertures de porte détectées** : une chute brusque de température est signalée comme ouverture probable, grisée sur le graphique et exclue des statistiques.
 - **Export CSV** : mesures téléchargeables depuis les paramètres (période et précision au choix), avec l'humidité absolue et le point de rosée calculés, et une légende en tête du fichier.
 - **Réglages depuis le navigateur** : seuils d'alerte modifiables dans le dashboard (protégés par mot de passe), appliqués sans redémarrage.
 - **Mesures périmées signalées** : au bout de 5 minutes sans nouvelle mesure, le dashboard grise les valeurs et les courbes, entoure le bloc d'un liseré rouge et indique depuis quand aucune mesure n'est arrivée.
@@ -69,16 +71,16 @@ C'est pourquoi je vous propose un système complet et robuste de surveillance de
 ## 🧭 Comment ça marche
 
 ```
-SHT31 + LCD ──I2C── Arduino ──USB── NAS
+SHT31 (+ SHT31 n°2) + LCD ──I2C── Arduino ──USB── NAS
                                      ├─ monitor_climat.py (root)   lit le port série, écrit climat.csv
-                                     │                              et systeme.json (CPU, disques),
+                                     │                              (et vide.csv), systeme.json (CPU, disques),
                                      │                              envoie les alertes à ntfy
                                      ├─ ntfy (Docker)              relaie les alertes vers le téléphone
                                      └─ dashboard.py (ploufnas)    affiche climat.csv et systeme.json
                                                                     dans le navigateur
 ```
 
-- L'Arduino envoie une ligne `DATA,<temp>,<hum>` toutes les 2 secondes ; le collecteur `monitor_climat.py` en écrit une par minute dans le CSV.
+- L'Arduino envoie une ligne `DATA,<temp>,<hum>` toutes les 2 secondes (et `S2,<temp>,<hum>` pour le second capteur) ; le collecteur `monitor_climat.py` en écrit une par minute dans le CSV.
 - Le dashboard ne parle jamais au matériel : il lit seulement les fichiers écrits par le collecteur.
 - Tous les fichiers sont dans un dossier partagé `monitoring`, sur le volume de stockage du NAS.
 
@@ -89,7 +91,7 @@ SHT31 + LCD ──I2C── Arduino ──USB── NAS
 - 1x Arduino (Uno, Nano ou compatible)
 - 1x Capteur de température et d'humidité **SHT31** (interface I2C)
 - 1x Second capteur SHT31 (**optionnel**, voir [Second capteur](#second-capteur-optionnel)) : un autre endroit à surveiller, par exemple derrière une isolation
-- 1x Écran LCD I2C 16x2 (**optionnel** : affiche la température et l'humidité sur place, pratique quand on est à côté du NAS)
+- 1x Écran LCD I2C 16x2 (**optionnel** : affiche la température et l'humidité sur place, une ligne par capteur s'il y en a deux, pratique quand on est à côté du NAS)
 - 1x Câble USB **de données** (Attention : beaucoup de câbles USB ne font que la charge !)
 - 1x NAS sous OpenMediaVault (OMV) avec un dossier partagé configuré
 
@@ -127,6 +129,10 @@ Le Nano n'a qu'une broche A4 et une broche A5 : les fils SDA du capteur et de l'
 ### Second capteur (optionnel)
 
 Un second SHT31 se branche **sur les mêmes fils** que le premier (bus I2C partagé), à une condition : il doit avoir une autre adresse. Reliez sa broche **AD à son propre VIN** (3,3 V, jamais 5 V) : il passe en `0x45`, le premier reste en `0x44`.
+
+![Câblage sur Arduino Uno R3 : deux capteurs SHT31 et écran LCD I2C](assets/cablage-deux-capteurs.svg)
+
+Sur le schéma, les points marquent les jonctions : chaque fil du second capteur rejoint celui du premier (3.3V, GND, SCL, SDA). En pratique, la jonction se fait où c'est le plus commode : sur les broches de l'Arduino, sur le premier capteur ou dans un domino.
 
 | Composant | Broche | Arduino Uno R3 | Arduino Nano |
 | :--- | :--- | :--- | :--- |
@@ -434,6 +440,8 @@ Ce que signifie l'affichage :
 | Affichage | Signification |
 |---|---|
 | Valeur sur fond rouge | au-dessus du seuil d'alerte |
+| Valeurs encadrées en pointillés, courbes en pointillés | [second capteur](#second-capteur-optionnel) |
+| Zone grisée sur le graphique | ouverture de porte probable (voir plus bas) |
 | Liseré rouge, valeurs et courbes grisées, « Aucune mesure reçue depuis… » | plus aucune mesure depuis 5 minutes : la date n'est indiquée que si la dernière mesure n'est pas du jour même. Tout redevient normal dès la mesure suivante |
 | Disque 💤 | en veille : PloufNAS ne le réveille pas et montre sa dernière valeur connue |
 | Disque ⚠️ absent | le disque n'est plus vu par le système |
@@ -442,7 +450,7 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 
 **Période du graphique** : 30 min (mesures brutes), 24 h (moyennes sur 10 min) ou 7 jours (moyennes sur 1 h). Une coupure de mesures apparaît comme un trou dans les courbes.
 
-**Analyse** (mode complet, calculée à partir de `climat.csv`) :
+**Analyse** (mode complet, calculée à partir de `climat.csv`, et de `vide.csv` pour le second capteur) :
 
 - **Statistiques** : moyenne, minimum et maximum sur la période choisie pour le graphique, et écart « depuis hier » (moyenne de la dernière heure, comparée à la même heure la veille). « Stable » : écart inférieur à 0,3 °C ou à 2 points d'humidité. Placez le curseur sur l'icône (ou touchez-la) pour voir la durée réellement mesurée.
 - **Événements récents** : les 3 derniers des 30 derniers jours ; placez le curseur sur l'icône (ou touchez-la) pour voir les 10 derniers. Ce sont les dépassements de seuil (recherchés avec les seuils **actuels**) et les coupures de plus de 15 minutes sans mesure.
@@ -848,6 +856,8 @@ Premier réflexe : `journalctl -u monitor-climat -n 50 --no-pager` (collecteur) 
 | Plus aucune mesure alors que le port est ouvert (souvent après un redémarrage du NAS) | Le collecteur redémarre l'Arduino tout seul (« L'Arduino ne répond plus » dans `journalctl -u monitor-climat`). Si rien ne revient : débranchez et rebranchez le câble USB de l'Arduino |
 | « L'Arduino signale une erreur de lecture du capteur » | Le SHT31 ne répond pas : vérifiez son câblage (SDA/SCL, 3.3V) |
 | Données illisibles | Baudrate 9600 ? Droits série (`dialout`) ? |
+| Second capteur absent du dashboard et de l'écran | Pont AD → VIN fait sur **ce** capteur ? Câblage (mêmes fils que le premier) ? Le croquis `arduino/test_i2c` doit voir `0x44` et `0x45` ([Second capteur](#second-capteur-optionnel)) |
+| Valeurs du second capteur encadrées mais grisées | Il ne répond plus : câble trop long ou mal serré, pont AD défait. L'alerte `[URGENT] Plus de donnees du vide technique` part au bout de 15 minutes |
 | CSV vide | `journalctl -u monitor-climat -n 50` |
 
 **Notifications**
@@ -869,6 +879,7 @@ Premier réflexe : `journalctl -u monitor-climat -n 50 --no-pager` (collecteur) 
 | Mode complet : « Relevé matériel indisponible » | Le relevé est fait par `monitor-climat` : vérifiez qu'il tourne (`systemctl is-active monitor-climat`). Le premier relevé arrive 30 s après son démarrage |
 | Images ou graphique absents, ou ancienne page après une mise à jour | Le dossier `monitoring/static/` est incomplet : recopiez `nas/static` ([étape 6](#6-scripts-et-configuration)), puis Ctrl+F5 |
 | Thème ne change pas | Videz le cache navigateur (Ctrl+F5) |
+| « Ouverture porte » sans que personne ne soit venu, ou une visite non détectée | Ajustez `CHUTE_OUVERTURE` (0,8 °C par défaut) en haut de `analyse.py`, puis redémarrez `dashboard-climat` |
 
 **Disques**
 
@@ -913,7 +924,7 @@ Le script n'envoie une notification **qu'aux transitions** :
 - L'Arduino envoie `ERR,...` quand la lecture du SHT31 échoue. Ces lignes ne comptent pas comme des mesures.
 - Le second capteur envoie ses propres lignes (`S2,<temp>,<hum>` ou `S2,ERR,...`), ignorées par les versions précédentes du collecteur : le croquis et le NAS peuvent être mis à jour dans n'importe quel ordre.
 - Si le CSV ne peut pas être écrit (volume non monté...), une notification unique est envoyée et les alertes restent actives.
-- Les préférences d'affichage (mode, composants, période du graphique, dernier thème choisi) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
+- Les préférences d'affichage (mode, composants, période du graphique, affichage du second capteur, dernier thème choisi) sont propres à chaque navigateur ; les seuils, alertes, couleurs et début de l'analyse sont enregistrés sur le NAS.
 
 ### Surveillance des disques
 

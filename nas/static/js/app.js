@@ -350,7 +350,7 @@ function lireReglagesFormulaire() {
         seuils: {
             temp_max: nombre('seuilTemp'),
             hum_max: nombre('seuilHum'),
-            hum_vide_max: nombre('seuilHumVide')
+            ecart_eau_max: nombre('ecartEau')
         },
         alertes_systeme: {
             cpu:   { enabled: coche('alertCpu'),   threshold: entier('alertCpuThreshold') },
@@ -369,7 +369,7 @@ function lireReglagesFormulaire() {
 // Réglages propres au second capteur : visibles seulement avec 2 capteurs
 function majFormulaireCapteurs() {
     const deux = document.getElementById('nombreCapteurs').value === '2';
-    for (const id of ['ligneSeuilHumVide', 'aideSeuilHumVide', 'reglageAffichageCapteur2']) {
+    for (const id of ['ligneEcartEau', 'aideEcartEau', 'reglageAffichageCapteur2']) {
         document.getElementById(id).hidden = !deux;
     }
 }
@@ -379,14 +379,14 @@ function remplirFormulaire(data) {
         seuils = data.seuils;
         document.getElementById('seuilTemp').value = data.seuils.temp_max;
         document.getElementById('seuilHum').value = data.seuils.hum_max;
-        document.getElementById('seuilHumVide').value = data.seuils.hum_vide_max;
+        document.getElementById('ecartEau').value = data.seuils.ecart_eau_max;
     }
     if (data.nom_capteur1 && data.nom_capteur2) {
         nomsCapteurs = [data.nom_capteur1, data.nom_capteur2];
         document.getElementById('nomCapteur1').textContent = nomsCapteurs[0];
         document.getElementById('nomCapteur2').textContent = nomsCapteurs[1];
-        document.getElementById('labelSeuilHumVide').textContent =
-            `Humidité max ${nomsCapteurs[1].toLowerCase()} :`;
+        document.getElementById('labelEcartEau').textContent =
+            `Arrivée d'eau, ${nomsCapteurs[1].toLowerCase()} :`;
         document.getElementById('titreCapteur2').textContent = nomsCapteurs[1];
         document.getElementById('titreReglageCapteur2').textContent =
             `Second capteur (${nomsCapteurs[1].toLowerCase()})`;
@@ -881,13 +881,10 @@ function renderCapteur2() {
         eau.replaceChildren();
         return;
     }
-    const seuil = r.seuil.toLocaleString('fr-FR');
     const humidite = creer('div');
     humidite.append(creer('div', '', '💧 Humidité'),
         creer('div', 'moyenne', formaterNombre(r.hum_moy) + '\u00a0%'),
-        creer('div', 'detail', r.duree_dessus > 0
-            ? `au-dessus de ${seuil}\u00a0% pendant ${formaterDureePrecise(r.duree_dessus)}`
-            : `jamais au-dessus de ${seuil}\u00a0%`));
+        creer('div', 'detail', `de ${formaterNombre(r.hum_min)} à ${formaterNombre(r.hum_max)}\u00a0%`));
     const condensation = creer('div');
     condensation.append(creer('div', '', '❄️ Condensation'),
         creer('div', 'moyenne', formaterNombre(r.marge_min) + '\u00a0°C'),
@@ -895,18 +892,21 @@ function renderCapteur2() {
         creer('div', 'detail', `point de rosée moyen ${formaterNombre(r.rosee_moy)}\u00a0°C`));
     ligne.replaceChildren(humidite, condensation);
 
-    // Eau dans l'air : écart sous la précision du capteur (≈ 0,3 g/m³) = « comme »
+    // Eau dans l'air, comparée au capteur principal : c'est elle qui déclenche l'alerte
+    // « arrivée d'eau ». Écart sous la précision des capteurs (≈ 0,3 g/m³) = « comme ».
     const texte = creer('div');
-    if (r.eau_principal == null) {
+    const signe = v => (v > 0 ? '+' : v < 0 ? '−' : '') + formaterNombre(Math.abs(v));
+    if (r.ecart_moy == null) {
         texte.textContent = `Eau dans l'air : ${formaterNombre(r.eau)}\u00a0g/m³`;
-    } else {
-        const ecart = r.eau - r.eau_principal;
-        const reference = 'la ' + nomsCapteurs[0].toLowerCase();
-        texte.textContent = 'Eau dans l\'air : '
-            + (Math.abs(ecart) < 0.3 ? 'comme ' : ecart > 0 ? 'plus que ' : 'moins que ') + reference;
+        eau.replaceChildren(texte);
+        return;
     }
-    const detail = creer('div', 'detail', r.eau_principal == null ? ''
-        : `${formaterNombre(r.eau)}\u00a0g/m³ contre ${formaterNombre(r.eau_principal)}`);
+    const reference = 'la ' + nomsCapteurs[0].toLowerCase();
+    texte.textContent = 'Eau dans l\'air : '
+        + (Math.abs(r.ecart_moy) < 0.3 ? 'comme ' : r.ecart_moy > 0 ? 'plus que ' : 'moins que ')
+        + `${reference} (${signe(r.ecart_moy)}\u00a0g/m³ en moyenne)`;
+    const detail = creer('div', 'detail', `écart max ${signe(r.ecart_max)}\u00a0g/m³ · alerte `
+        + `au-delà de +${r.seuil_ecart.toLocaleString('fr-FR')} pendant 2\u00a0h`);
     eau.replaceChildren(texte, detail);
 }
 
@@ -917,13 +917,17 @@ function creerEvenement(e, avecSeuil) {
     const titre = creer('div', '', e.type === 'coupure' ? '🔌 Aucune mesure'
         : e.type === 'ouverture' ? '🚪 Ouverture porte'
         : e.type === 'temp' ? '🌡️ Température élevée'
-        : e.type === 'hum2' ? `💧 Humidité élevée (${nomsCapteurs[1].toLowerCase()})` : '💧 Humidité élevée');
+        : e.type === 'eau' ? `💦 Arrivée d'eau probable (${nomsCapteurs[1].toLowerCase()})`
+        : '💧 Humidité élevée');
     if (e.en_cours) titre.append(creer('span', 'en-cours', 'en cours'));
     // "2026-12-02 20:01:00" → "02/12 à 20:01"
     const details = [`${e.debut.slice(8, 10)}/${e.debut.slice(5, 7)} à ${e.debut.slice(11, 16)}`,
                      formaterDureePrecise(e.duree)];
     if (e.type === 'ouverture') {
         details.push('−' + formaterNombre(e.chute) + '\u00a0°C');
+    } else if (e.type === 'eau') {
+        details.push('écart max\u00a0+' + formaterNombre(e.pic) + '\u00a0g/m³');
+        if (avecSeuil) details.push('seuil\u00a0+' + e.seuil.toLocaleString('fr-FR') + '\u00a0g/m³');
     } else if (e.type !== 'coupure') {
         const unite = '\u00a0' + (e.type === 'temp' ? '°C' : '%');
         details.push('max\u00a0' + formaterNombre(e.pic) + unite);

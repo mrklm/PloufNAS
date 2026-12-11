@@ -237,13 +237,13 @@ class TestApi(unittest.TestCase):
         with mock.patch.object(dashboard.time, "time", return_value=maintenant):
             c2 = self.client.get("/api/analyse").get_json()["capteur2"]
         self.assertEqual(c2["stats"]["24h"]["hum"]["moy"], 81.0)
-        self.assertEqual(c2["risque"]["24h"]["duree_dessus"], 20 * 60)
+        self.assertEqual(c2["risque"]["24h"]["hum_max"], 81.0)
 
     def test_seuil_vide_technique(self):
-        r = self.post({"seuils": {"hum_vide_max": 75}}, auth("secret123"))
+        r = self.post({"seuils": {"ecart_eau_max": 2}}, auth("secret123"))
         self.assertEqual(r.status_code, 200, r.get_json())
-        self.assertEqual(config.charger()["seuils"]["hum_vide_max"], 75.0)
-        self.assertEqual(self.post({"seuils": {"hum_vide_max": 150}},
+        self.assertEqual(config.charger()["seuils"]["ecart_eau_max"], 2.0)
+        self.assertEqual(self.post({"seuils": {"ecart_eau_max": 50}},
                                    auth("secret123")).status_code, 400)
 
     def test_get_config_sans_secret(self):

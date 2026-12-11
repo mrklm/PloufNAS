@@ -82,7 +82,7 @@
     <!-- Rangée du bas : disques + CPU/GPU -->
     <div class="bottom-row" id="bottomRow">
         <div class="disks" id="disksBlock"></div>
-        <!-- Second capteur : risque de moisissure et de condensation -->
+        <!-- Second capteur : humidité, condensation, eau comparée à la niche -->
         <div class="carte carte-capteur2" id="carteCapteur2">
             <h2 class="name" id="titreCapteur2">Vide technique</h2>
             <div class="sous-titre" id="capteur2Periode"></div>
@@ -194,12 +194,13 @@
                         <label for="seuilHum">Humidité max :</label>
                         <input type="number" id="seuilHum" min="1" max="100" step="1" value="80"> %
                     </div>
-                    <div class="number-row" id="ligneSeuilHumVide">
-                        <label for="seuilHumVide" id="labelSeuilHumVide">Humidité max vide technique :</label>
-                        <input type="number" id="seuilHumVide" min="1" max="100" step="1" value="80"> %
+                    <div class="number-row" id="ligneEcartEau">
+                        <label for="ecartEau" id="labelEcartEau">Arrivée d'eau, vide technique :</label>
+                        <input type="number" id="ecartEau" min="0.3" max="10" step="0.1" value="1.5"> g/m³
                     </div>
-                    <div class="hint" id="aideSeuilHumVide">Second capteur : au-delà de 80 % pendant des jours,
-                        risque de moisissure.</div>
+                    <div class="hint" id="aideEcartEau">Second capteur : alerte si son air contient
+                        plus d'eau que celui de la niche, au-delà de cet écart pendant 2 h (fuite,
+                        infiltration). Son humidité relative, naturellement haute, n'est pas surveillée.</div>
                 </div>
 
                 <div class="section">
@@ -383,9 +384,9 @@
                         grisée sur le graphique). Ces mesures restent sur les courbes mais sont
                         exclues des statistiques.</li>
                     <li>Second capteur (vide technique), si le nombre de capteurs est 2 : ses valeurs s'ajoutent
-                        aux statistiques, et une carte en bas indique combien de temps l'humidité a
-                        dépassé son seuil, la marge avant condensation (écart entre la température
-                        et le point de rosée) et l'eau contenue dans l'air comparée à la niche.
+                        aux statistiques, et une carte en bas indique son humidité (moyenne, plus
+                        basse et plus haute), la marge avant condensation (écart entre la température
+                        et le point de rosée) et l'écart d'eau contenue dans l'air avec la niche.
                         Paramètres › Affichage : statistiques, carte, ou les deux.</li>
                     <li>Placez le curseur sur l'icône d'une de ces deux cartes (ou touchez-la) pour
                         voir la durée réellement mesurée ou les 10 derniers événements.</li>
@@ -403,8 +404,9 @@
                 <ul>
                     <li>Température ou humidité au-dessus du seuil, ou plus aucune mesure du
                         capteur pendant 15 minutes.</li>
-                    <li>Second capteur (si le nombre de capteurs est 2) : humidité au-dessus de son
-                        propre seuil, ou plus aucune mesure pendant 15 minutes.</li>
+                    <li>Second capteur (si le nombre de capteurs est 2) : arrivée d'eau probable
+                        (son air contient plus d'eau que celui de la niche, au-delà du seuil réglé
+                        pendant 2 h), ou plus aucune mesure pendant 15 minutes.</li>
                     <li>Les ouvertures de porte ne déclenchent aucune alerte.</li>
                     <li>Processeur ou disque trop chaud, état SMART dégradé, disque disparu ou qui
                         ne répond plus.</li>

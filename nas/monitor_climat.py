@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import requests
 import serial
 
+import analyse
 import config
 import systeme
 
@@ -24,7 +25,7 @@ NTFY_URL        = config.DEFAUTS["ntfy_url"]
 NTFY_JETON      = config.DEFAUTS["ntfy_jeton"]                  # vide : pas d'authentification
 TEMP_MAX        = config.DEFAUTS["seuils"]["temp_max"]          # °C
 HUM_MAX         = config.DEFAUTS["seuils"]["hum_max"]           # %
-HUM_VIDE_MAX    = config.DEFAUTS["seuils"]["hum_vide_max"]      # %, second capteur
+ECART_EAU_MAX   = config.DEFAUTS["seuils"]["ecart_eau_max"]     # g/m³, second capteur
 NB_CAPTEURS     = config.DEFAUTS["capteurs"]["nombre"]          # 2 : second capteur surveillé
 # Hystérésis : retour à la normale seulement sous (seuil - hystérésis).
 # Évite les rafales de notifications quand la valeur oscille autour du seuil.
@@ -66,7 +67,7 @@ log = logging.getLogger("monitor_climat")
 def appliquer_config(cfg):
     """Reporte une config validée dans les variables utilisées par le script."""
     global port_serie, fichier_log, fichier_log2, NTFY_URL, NTFY_JETON
-    global TEMP_MAX, HUM_MAX, HUM_VIDE_MAX, TEMP_HYSTERESIS, HUM_HYSTERESIS, ALERTES_SYSTEME
+    global TEMP_MAX, HUM_MAX, ECART_EAU_MAX, TEMP_HYSTERESIS, HUM_HYSTERESIS, ALERTES_SYSTEME
     global NB_CAPTEURS
     port_serie = cfg["port_serie"]
     fichier_log = config.chemin_csv(cfg)
@@ -76,7 +77,7 @@ def appliquer_config(cfg):
     seuils = cfg["seuils"]
     TEMP_MAX = seuils["temp_max"]
     HUM_MAX = seuils["hum_max"]
-    HUM_VIDE_MAX = seuils["hum_vide_max"]
+    ECART_EAU_MAX = seuils["ecart_eau_max"]
     TEMP_HYSTERESIS = seuils["temp_hysteresis"]
     HUM_HYSTERESIS = seuils["hum_hysteresis"]
     ALERTES_SYSTEME = cfg["alertes_systeme"]
@@ -362,7 +363,11 @@ class Surveillance:
 
 
 class SurveillanceCapteur2:
-    """Second capteur (vide technique) : alerte d'humidité et perte des mesures.
+    """Second capteur (vide technique) : arrivée d'eau probable et perte des mesures.
+
+    L'humidité relative du vide technique est naturellement haute (il y fait plus froid) :
+    l'alerte porte sur l'eau dans l'air comparée à la niche. Au-dessus de ECART_EAU_MAX
+    pendant analyse.DUREE_ECART_EAU, une source d'eau est probable (fuite, infiltration).
 
     Seulement si le nombre de capteurs réglé est 2 ; à 1, ses mesures éventuelles sont
     enregistrées dans vide.csv mais aucune alerte n'est envoyée.
@@ -371,36 +376,49 @@ class SurveillanceCapteur2:
     def __init__(self, notifier=envoyer_ntfy, horloge=time.monotonic):
         self.notifier = notifier
         self.horloge = horloge
-        self.etat_hum = "normal"
+        self.etat_eau = "normal"
+        self.depuis_ecart = None        # début de l'écart au-dessus du seuil
         self.etat_donnees = "normal"
         self.derniere_reception = horloge()
         self.derniere_erreur_capteur = False
+        self.principal = None           # (temp, hum, instant) : dernière mesure de la niche
+
+    def enregistrer_principal(self, temp, hum):
+        self.principal = (temp, hum, self.horloge())
 
     def enregistrer_mesure(self, temp, hum):
-        self.derniere_reception = self.horloge()
+        maintenant = self.horloge()
+        self.derniere_reception = maintenant
         self.derniere_erreur_capteur = False
-        if NB_CAPTEURS < 2:
+        if NB_CAPTEURS < 2 or self.principal is None:
             return
-        etat = Surveillance._nouvel_etat(hum, HUM_VIDE_MAX, HUM_HYSTERESIS, self.etat_hum)
-        if etat == self.etat_hum:
-            return
-        if etat == "alerte":
-            envoye = self.notifier(
-                "[ALERTE] Humidite vide technique",
-                f"💧 {config.NOM_CAPTEUR2} : humidité {hum}% (seuil {HUM_VIDE_MAX}%).\n"
-                "Risque de moisissure, ou de condensation à l'approche de 100 %.",
-                priorite="high",
-                tags="warning,droplet"
-            )
-        else:
-            envoye = self.notifier(
-                "[OK] Humidite vide technique revenue a la normale",
-                f"💧 {config.NOM_CAPTEUR2} : humidité {hum}%",
-                priorite="default",
-                tags="white_check_mark"
-            )
-        if envoye:
-            self.etat_hum = etat
+        temp1, hum1, instant = self.principal
+        if maintenant - instant > DELAI_SANS_DONNEES:
+            return                      # niche muette : pas de comparaison possible
+        ecart = analyse.humidite_absolue(temp, hum) - analyse.humidite_absolue(temp1, hum1)
+        if ecart > ECART_EAU_MAX:
+            if self.depuis_ecart is None:
+                self.depuis_ecart = maintenant
+            if (self.etat_eau == "normal"
+                    and maintenant - self.depuis_ecart >= analyse.DUREE_ECART_EAU
+                    and self.notifier(
+                        "[ALERTE] Arrivee d'eau probable dans le vide technique",
+                        f"💦 {config.NOM_CAPTEUR2} : l'air contient {ecart:.1f} g/m³ d'eau de "
+                        f"plus que la niche depuis {int(analyse.DUREE_ECART_EAU / 3600)} h "
+                        f"(seuil {ECART_EAU_MAX} g/m³).\n"
+                        "Vérifiez l'absence de fuite ou d'infiltration.",
+                        priorite="high",
+                        tags="warning,droplet")):
+                self.etat_eau = "alerte"
+        elif ecart <= ECART_EAU_MAX - analyse.HYSTERESIS_ECART_EAU:
+            self.depuis_ecart = None
+            if self.etat_eau == "alerte" and self.notifier(
+                    "[OK] Vide technique : plus d'arrivee d'eau",
+                    f"💦 {config.NOM_CAPTEUR2} : l'air contient de nouveau autant d'eau que "
+                    f"la niche (écart {ecart:+.1f} g/m³).",
+                    priorite="default",
+                    tags="white_check_mark"):
+                self.etat_eau = "normal"
 
     def enregistrer_erreur_capteur(self):
         self.derniere_erreur_capteur = True
@@ -611,7 +629,6 @@ def ecrire_mesures(a_ecrire, surveillance):
     if fichier_log2 in a_ecrire:
         temp, hum = a_ecrire[fichier_log2]
         texte.append(f"{config.NOM_CAPTEUR2} : {temp}°C | {hum}%")
-        alerte = alerte or (NB_CAPTEURS == 2 and hum > HUM_VIDE_MAX)
     if alerte:
         log.warning("ALERTE : %s", " || ".join(texte))
     else:
@@ -741,6 +758,7 @@ def main():
             elif resultat is not None:
                 # Vérifier les seuils à CHAQUE lecture (pour ne pas rater un pic)
                 surveillance.enregistrer_mesure(*resultat)
+                surveillance2.enregistrer_principal(*resultat)
                 a_ecrire[fichier_log] = resultat
 
             if resultat2 == "ERR":

@@ -8,19 +8,21 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Vide technique : alerte « arrivée d'eau probable » (air plus chargé en eau que celui de la niche,
+  au-delà de 1,5 g/m³ pendant 2 h), à la place du seuil d'humidité à 80 %, toujours dépassé
+  dans ce lieu plus froid ; la carte affiche l'écart avec la niche et l'humidité min/max
 - Second capteur SHT31 facultatif (adresse 0x45, « Vide technique ») : lu par le croquis
   (lignes `S2`, ignorées par les anciennes versions), enregistré dans `vide.csv`, affiché dans
-  le dashboard (valeurs et courbes en pointillés) et dans l'export CSV ; alertes d'humidité
-  (seuil réglable, 80 % par défaut) et de perte des mesures
+  le dashboard (valeurs et courbes en pointillés) et dans l'export CSV ; alerte de perte
+  des mesures
 - Arduino : avec deux capteurs, l'écran affiche une ligne par capteur (N et V)
 - Paramètres : réglage « Nombre de capteurs » (1 ou 2) qui décide de l'affichage et des alertes
   du second capteur, au lieu de la présence de `vide.csv` ; une installation équipée passe à 2
 - Paramètres : quatre sections repliables (Affichage, Capteurs et alertes, Mesures, Export CSV)
 - README : schéma de câblage avec deux capteurs ; README et aide du dashboard complétés
   (second capteur, ouvertures de porte)
-- Dashboard : second capteur dans les statistiques, carte « Vide technique » (durée au-dessus du
-  seuil d'humidité, marge avant condensation, eau dans l'air comparée à la niche) et
-  dépassements dans les événements ; affichage au choix dans les paramètres
+- Dashboard : second capteur dans les statistiques, carte « Vide technique » (humidité, marge
+  avant condensation, eau dans l'air comparée à la niche) ; affichage au choix dans les paramètres
 - Dashboard : détection des ouvertures de porte (chute brusque de température dans la niche) :
   événement « Ouverture porte », zone grisée sur le graphique, mesures exclues des
   statistiques, colonne `ouverture` dans l'export

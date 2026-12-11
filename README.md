@@ -147,7 +147,8 @@ Sur le schéma, les points marquent les jonctions : chaque fil du second capteur
 - **Nom** : il s'appelle « Vide technique » dans PloufNAS, et le premier « Niche » (`NOM_CAPTEUR2` et `NOM_CAPTEUR1` dans `config.py`).
 - **Écran** : tant que le second capteur n'a jamais répondu, l'affichage reste celui d'origine (`T:` / `H:`). Dès qu'il répond, une ligne par capteur : `N 18.3C  62.1%` puis `V 12.2C  81.0%`.
 - **Mesures** : enregistrées dans `vide.csv`, au même format et à côté de `climat.csv` (toujours, même réglé à 1 capteur : rien n'est perdu si vous repassez à 2). Avec 2 capteurs, elles s'affichent dans le dashboard (valeurs encadrées en pointillés, courbes en pointillés) et s'ajoutent à l'export CSV.
-- **Alertes** (avec 2 capteurs) : humidité au-dessus de `seuils.hum_vide_max` (80 % par défaut : au-delà pendant des jours, risque de moisissure), et plus aucune mesure de ce capteur depuis 15 minutes, y compris s'il n'a jamais répondu.
+- **Alertes** (avec 2 capteurs) : **arrivée d'eau probable**, quand l'air du vide technique contient plus d'eau que celui de la niche (humidité absolue) de plus de `seuils.ecart_eau_max` (1,5 g/m³ par défaut) pendant 2 heures d'affilée : fuite ou infiltration. Et plus aucune mesure de ce capteur depuis 15 minutes, y compris s'il n'a jamais répondu.
+- **Pourquoi pas un seuil d'humidité ?** Le vide technique est plus froid que la niche, donc son humidité relative est naturellement haute (78 à 85 % mesurés en décembre, pour 12 °C) sans qu'il y ait de problème. Mais la quantité d'eau dans l'air est la même que dans la niche (écart observé : −0,7 à +0,3 g/m³) : les deux respirent le même air. Un écart durable signale donc une source d'eau propre au vide technique. Durée et marge de retour (0,3 g/m³) : `DUREE_ECART_EAU` et `HYSTERESIS_ECART_EAU` en haut de `analyse.py`.
 - **Retirer le second capteur** : repassez à 1 capteur. Il disparaît du dashboard, de l'export et des alertes ; `vide.csv` reste sur le NAS.
 - **Sans second capteur** (1 capteur, réglage par défaut), rien ne change : le croquis le cherche toutes les 30 secondes sans gêner le premier.
 
@@ -470,11 +471,11 @@ Le survol des courbes affiche la date et l'heure de chaque mesure.
 
 **Second capteur** (s'il est [branché](#second-capteur-optionnel)) : ses valeurs s'affichent avec celles de la niche dans les **Statistiques**, et une carte **Vide technique** dans la rangée du bas résume, sur la période du graphique :
 
-- **Humidité** : moyenne, et durée passée au-dessus de son seuil (`seuils.hum_vide_max`) : le risque de moisissure dépend surtout de la durée.
+- **Humidité** : moyenne, plus basse et plus haute.
 - **Condensation** : la plus petite marge entre la température et le point de rosée (0 °C = condensation), et le point de rosée moyen.
-- **Eau dans l'air** : humidité absolue comparée à celle de la niche (« comme », « plus que » ou « moins que », à 0,3 g/m³ près, la précision du capteur). Plus d'eau que dans la niche : elle vient sans doute du mur.
+- **Eau dans l'air** : écart moyen d'humidité absolue avec la niche (« comme », « plus que » ou « moins que », à 0,3 g/m³ près, la précision du capteur), écart maximal et seuil d'alerte. Plus d'eau que dans la niche : elle vient d'ailleurs (fuite, infiltration, mur).
 
-Les dépassements de son seuil d'humidité apparaissent aussi dans **Événements récents**. **⚙️ Paramètres → Affichage → Second capteur** choisit l'affichage : statistiques et carte (par défaut), statistiques seulement ou carte seulement (propre à chaque navigateur).
+Les arrivées d'eau probables (écart au-dessus du seuil pendant 2 h) apparaissent aussi dans **Événements récents**. **⚙️ Paramètres → Affichage → Second capteur** choisit l'affichage : statistiques et carte (par défaut), statistiques seulement ou carte seulement (propre à chaque navigateur).
 
 Après un déplacement du capteur, réglez **⚙️ Paramètres → Mesures → Ignorer avant le** : les mesures plus anciennes ne comptent plus dans l'analyse ni dans les courbes 24 h et 7 jours, mais restent dans le CSV.
 
@@ -496,8 +497,8 @@ Dans **⚙️ Paramètres**, l'affichage (mode, composants, thème) est propre �
 | `[OK] Monitoring climatique demarre` | au démarrage du collecteur (retentée tant que ntfy n'est pas joignable) |
 | `[ALERTE] Temperature NAS` / `[ALERTE] Humidite NAS` | une mesure dépasse le seuil |
 | `[URGENT] Plus de donnees du capteur` | aucune mesure valide depuis 15 minutes |
-| `[ALERTE] Humidite vide technique` | [second capteur](#second-capteur-optionnel) : humidité au-dessus de son seuil |
-| `[URGENT] Plus de donnees du vide technique` | second capteur : aucune mesure depuis 15 minutes (seulement s'il a déjà enregistré des mesures) |
+| `[ALERTE] Arrivee d'eau probable dans le vide technique` | [second capteur](#second-capteur-optionnel) : son air contient plus d'eau que celui de la niche, au-delà de `seuils.ecart_eau_max`, depuis 2 h |
+| `[URGENT] Plus de donnees du vide technique` | second capteur (réglé à 2 capteurs) : aucune mesure depuis 15 minutes |
 | `[URGENT] Ecriture CSV impossible` | le fichier CSV ne peut plus être écrit (volume non monté…) |
 | CPU, disques, SMART, disque qui n'est plus détecté | voir [Alertes système](#alertes-système) |
 | `[URGENT] Erreur du script monitoring` | le collecteur s'arrête sur une erreur inattendue (systemd le relance) |
@@ -640,7 +641,7 @@ Paramètres (`seuils.*`, `analyse.*` et `capteurs.*` dans `reglages/reglages.jso
 | `seuils.hum_max` | Seuil d'humidité (%) | `80.0` |
 | `seuils.temp_hysteresis` | Écart sous le seuil avant le retour à la normale (température) | `1.0` (°C) |
 | `seuils.hum_hysteresis` | Écart sous le seuil avant le retour à la normale (humidité) | `2.0` (%) |
-| `seuils.hum_vide_max` | Seuil d'humidité du [second capteur](#second-capteur-optionnel) (%) | `80.0` |
+| `seuils.ecart_eau_max` | Arrivée d'eau probable dans le vide technique ([second capteur](#second-capteur-optionnel)) : écart d'humidité absolue avec la niche, pendant 2 h (g/m³) | `1.5` |
 | `capteurs.nombre` | `1` ou `2` : le [second capteur](#second-capteur-optionnel) est affiché et surveillé seulement avec `2` | `1` (`2` si `vide.csv` existait déjà) |
 | `analyse.debut` | Les mesures antérieures sont ignorées par l'analyse (`AAAA-MM-JJTHH:MM`, heure du NAS) | vide (tout l'historique) |
 | `ntfy_url` | URL ntfy + topic | `http://localhost:8080/VOTRE-TOPIC` |

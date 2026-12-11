@@ -187,37 +187,42 @@ class TestSecondCapteur(unittest.TestCase):
 
 
 class TestCarteCapteur2(unittest.TestCase):
-    SEUILS = dict(SEUILS, hum_vide_max=80.0)
+    SEUILS = dict(SEUILS, ecart_eau_max=1.5)
 
     def test_risque(self):
         vide = serie([12.0] * 60, hum=81.0) + serie([12.0] * 60, debut=T0 + 60 * MIN, hum=79.0)
         niche = serie([16.0] * 120, hum=60.0)
-        r = analyse.risque(vide, niche, T0 + 119 * MIN, analyse.JOUR, 80.0)
-        self.assertEqual(r["duree_dessus"], 60 * MIN)
-        self.assertEqual(r["hum_moy"], 80.0)
+        r = analyse.risque(vide, niche, T0 + 119 * MIN, analyse.JOUR, 1.5)
+        self.assertEqual((r["hum_moy"], r["hum_min"], r["hum_max"]), (80.0, 79.0, 81.0))
         self.assertAlmostEqual(r["marge_min"], 12.0 - analyse.point_de_rosee(12.0, 81.0), places=0)
         self.assertEqual((r["eau"], r["eau_principal"]), (8.5, 8.2))   # 12 °C à 80 % contre 16 °C à 60 %
-        self.assertIsNone(analyse.risque([], niche, T0, analyse.JOUR, 80.0))
-        self.assertIsNone(analyse.risque(vide, [], T0 + 119 * MIN, analyse.JOUR, 80.0)["eau_principal"])
+        self.assertEqual((r["ecart_moy"], r["ecart_max"], r["seuil_ecart"]), (0.4, 0.5, 1.5))
+        self.assertIsNone(analyse.risque([], niche, T0, analyse.JOUR, 1.5))
+        sans_niche = analyse.risque(vide, [], T0 + 119 * MIN, analyse.JOUR, 1.5)
+        self.assertIsNone(sans_niche["eau_principal"])
+        self.assertIsNone(sans_niche["ecart_moy"])
 
-    def test_evenement_humidite_du_second_capteur(self):
-        niche = serie([20.0] * 30)
-        vide = serie([12.0] * 30, hum=79.0)[:10] + serie([12.0] * 20, debut=T0 + 10 * MIN, hum=85.0)
-        evts = analyse.evenements(niche, T0 + 29 * MIN, self.SEUILS, vide)
-        self.assertEqual([(e["type"], e["en_cours"]) for e in evts], [("hum2", True)])
-        self.assertEqual(evts[0]["pic"], 85.0)
-        # Niche muette : seuls ses propres événements sont clos, pas celui du second capteur
-        vide_long = vide + serie([12.0] * 30, debut=T0 + 30 * MIN, hum=85.0)
-        evts = analyse.evenements(niche, T0 + 59 * MIN, self.SEUILS, vide_long)
-        self.assertEqual({e["type"]: e["en_cours"] for e in evts}, {"hum2": True, "coupure": True})
+    def test_arrivee_d_eau(self):
+        # Niche 17 °C / 62 % (≈ 9,0 g/m³) ; vide à 12 °C : 85 % normal, 99 % = +1,6 g/m³
+        niche = serie([17.0] * 300, hum=62.0)
+        vide = serie([12.0] * 30, hum=85.0) + serie([12.0] * 270, debut=T0 + 30 * MIN, hum=99.0)
+        # 1 h 30 au-dessus : pas encore un événement
+        self.assertEqual(analyse.evenements(niche[:120], T0 + 119 * MIN, self.SEUILS, vide[:120]), [])
+        evts = analyse.evenements(niche, T0 + 299 * MIN, self.SEUILS, vide)
+        self.assertEqual([(e["type"], e["en_cours"]) for e in evts], [("eau", True)])
+        self.assertEqual((round(evts[0]["pic"], 1), evts[0]["seuil"]), (1.6, 1.5))
+        self.assertEqual(evts[0]["duree"], 269 * MIN)
+        # Humidité relative haute mais même eau que la niche : rien
+        self.assertEqual(analyse.evenements(niche, T0 + 299 * MIN, self.SEUILS,
+                                            serie([12.0] * 300, hum=85.0)), [])
 
     def test_analyser(self):
         niche = serie([20.0] * 30)
         self.assertIsNone(analyse.analyser(niche, T0 + 29 * MIN, self.SEUILS)["capteur2"])
         c2 = analyse.analyser(niche, T0 + 29 * MIN, self.SEUILS, serie([12.0] * 30, hum=81.0))["capteur2"]
         self.assertEqual(c2["stats"]["30min"]["hum"]["moy"], 81.0)
-        self.assertEqual(c2["risque"]["24h"]["duree_dessus"], 30 * MIN)
-        self.assertEqual(c2["risque"]["24h"]["seuil"], 80.0)
+        self.assertEqual(c2["risque"]["24h"]["hum_max"], 81.0)
+        self.assertEqual(c2["risque"]["24h"]["seuil_ecart"], 1.5)
 
 
 
@@ -249,7 +254,7 @@ class TestOuvertures(unittest.TestCase):
 
     def test_exclue_des_statistiques_mais_dans_les_evenements(self):
         mesures = porte()
-        resultat = analyse.analyser(mesures, mesures[-1][0], dict(SEUILS, hum_vide_max=80.0))
+        resultat = analyse.analyser(mesures, mesures[-1][0], dict(SEUILS, ecart_eau_max=1.5))
         # sans l'ouverture, le minimum serait 14,8 °C
         self.assertGreaterEqual(resultat["stats"]["24h"]["temp"]["min"], 16.5)
         self.assertEqual(resultat["ouvertures_exclues"]["24h"], 1)

@@ -62,7 +62,7 @@ DEFAUTS = {
         "hum_max": 80.0,
         "temp_hysteresis": 1.0,
         "hum_hysteresis": 2.0,
-        "hum_vide_max": 80.0,             # second capteur (vide technique) : moisissure au-delà
+        "ecart_eau_max": 1.5,             # g/m³ : vide technique plus humide que la niche (fuite)
     },
     "alertes_systeme": {
         "cpu": {"enabled": True, "threshold": 75},
@@ -89,7 +89,7 @@ PLAGES_SEUILS = {
     "hum_max": (1.0, 100.0),
     "temp_hysteresis": (0.0, 10.0),
     "hum_hysteresis": (0.0, 20.0),
-    "hum_vide_max": (1.0, 100.0),
+    "ecart_eau_max": (0.3, 10.0),
 }
 PLAGE_ALERTES_SYSTEME = (20, 120)        # °C
 RE_COULEUR = re.compile(r"^#[0-9A-Fa-f]{6}$")

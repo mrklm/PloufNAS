@@ -28,6 +28,11 @@ FENETRE_CHUTE = 5 * 60          # …en 5 minutes au plus
 RETOUR_OUVERTURE = 0.3          # fin : température revenue à 0,3 °C de celle d'avant
 DUREE_MAX_OUVERTURE = 2 * HEURE
 
+# Arrivée d'eau probable (second capteur) : l'air du vide technique contient plus d'eau que
+# celui de la niche. Les deux suivent d'ordinaire le même air (écart observé : −0,7 à +0,2 g/m³).
+DUREE_ECART_EAU = 2 * HEURE     # écart au-dessus du seuil pendant 2 h avant l'alerte
+HYSTERESIS_ECART_EAU = 0.3      # g/m³, de l'ordre de la précision des capteurs
+
 # Tendance : moyenne de la dernière heure, comparée à la même heure la veille
 DUREE_TENDANCE = HEURE
 MESURES_MIN_TENDANCE = 30       # sur 60 attendues, sinon pas de comparaison
@@ -180,12 +185,17 @@ def evenements(mesures, maintenant, seuils, mesures2=None):
     """Derniers dépassements de seuil, ouvertures de porte et coupures de mesures, le plus
     récent d'abord.
 
-    mesures2 : second capteur, dont seuls les dépassements d'humidité sont repris (« hum2 »).
+    mesures2 : second capteur, dont seules les arrivées d'eau probables sont reprises
+    (« eau » : écart d'humidité absolue avec le capteur principal, au-dessus du seuil 2 h).
     """
     liste = []
-    if mesures2:
-        liste = _depassements(mesures2, "hum2", 2, seuils["hum_vide_max"], seuils["hum_hysteresis"])
-        _clore_si_muet(liste, mesures2, maintenant)
+    if mesures2 and mesures:
+        ecarts = ecarts_eau(mesures2, mesures)
+        liste = [e for e in _depassements(ecarts, "eau", 1, seuils["ecart_eau_max"],
+                                          HYSTERESIS_ECART_EAU)
+                 if (maintenant if e["fin"] is None else e["fin"]) - e["debut"] >= DUREE_ECART_EAU]
+        if ecarts:
+            _clore_si_muet(liste, ecarts, maintenant)
     if mesures:
         principal = (_depassements(mesures, "temp", 1, seuils["temp_max"], seuils["temp_hysteresis"])
                      + _depassements(mesures, "hum", 2, seuils["hum_max"], seuils["hum_hysteresis"]))
@@ -209,18 +219,34 @@ def _finaliser(liste, maintenant):
             for e in liste[:NB_EVENEMENTS]]
 
 
-def risque(mesures2, mesures, maintenant, duree, seuil_hum):
-    """Carte du second capteur : durée au-dessus du seuil d'humidité, marge avant
-    condensation, et eau dans l'air comparée au capteur principal. None sans mesure."""
+def ecarts_eau(mesures2, mesures):
+    """Écart d'humidité absolue (g/m³) entre le second capteur et le principal, aux moments
+    mesurés par les deux (même horodatage dans les deux CSV) : tuples (ts, ecart, ecart)."""
+    principal = {ts: (t, h) for ts, t, h in mesures}
+    resultat = []
+    for ts, t, h in mesures2:
+        if ts in principal:
+            e = round(humidite_absolue(t, h) - humidite_absolue(*principal[ts]), 2)
+            resultat.append((ts, e, e))
+    return resultat
+
+
+def risque(mesures2, mesures, maintenant, duree, seuil_ecart):
+    """Carte du second capteur : humidité, marge avant condensation, et eau dans l'air
+    comparée au capteur principal (écart moyen et maximal). None sans mesure."""
     fenetre = depuis(mesures2, maintenant - duree, maintenant)
     if not fenetre:
         return None
     rosees = [point_de_rosee(t, h) for _, t, h in fenetre]
     principal = depuis(mesures, maintenant - duree, maintenant)
+    ecarts = [e for _, e, _ in ecarts_eau(fenetre, principal)]
     return {
         "hum_moy": round(_moyenne([h for _, _, h in fenetre]), 1),
-        "duree_dessus": sum(INTERVALLE_MESURES for _, _, h in fenetre if h > seuil_hum),
-        "seuil": seuil_hum,
+        "hum_min": min(h for _, _, h in fenetre),
+        "hum_max": max(h for _, _, h in fenetre),
+        "ecart_moy": round(_moyenne(ecarts), 1) if ecarts else None,
+        "ecart_max": round(max(ecarts), 1) if ecarts else None,
+        "seuil_ecart": seuil_ecart,
         "marge_min": round(min(t - r for (_, t, _), r in zip(fenetre, rosees)), 1),
         "rosee_moy": round(_moyenne(rosees), 1),
         "eau": round(_moyenne([humidite_absolue(t, h) for _, t, h in fenetre]), 1),
@@ -256,7 +282,7 @@ def analyser(mesures, maintenant, seuils, mesures2=None):
             "stats": {nom: statistiques(propres2, maintenant, duree)
                       for nom, duree in PERIODES_STATS.items()},
             "tendance": tendance(propres2, maintenant),
-            "risque": {nom: risque(propres2, propres, maintenant, duree, seuils["hum_vide_max"])
+            "risque": {nom: risque(propres2, propres, maintenant, duree, seuils["ecart_eau_max"])
                        for nom, duree in PERIODES_STATS.items()},
         }
     return resultat

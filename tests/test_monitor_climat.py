@@ -132,14 +132,45 @@ class TestSurveillanceCapteur2(unittest.TestCase):
         self.assertEqual(notif.titres, ["[URGENT] Plus de donnees du vide technique",
                                         "[OK] Capteur du vide technique operationnel"])
 
-    def test_humidite(self):
-        s, notif, _ = self.nouvelle()
-        with mock.patch.object(mc, "HUM_VIDE_MAX", 80.0), mock.patch.object(mc, "HUM_HYSTERESIS", 2.0):
-            s.enregistrer_mesure(15.0, 81.0)
-            s.enregistrer_mesure(15.0, 79.0)      # hystérésis : toujours en alerte
-            s.enregistrer_mesure(15.0, 77.5)
-        self.assertEqual(notif.titres, ["[ALERTE] Humidite vide technique",
-                                        "[OK] Humidite vide technique revenue a la normale"])
+    def test_humidite_relative_haute_sans_alerte(self):
+        # 12 °C à 85 % : autant d'eau que la niche à 17 °C et 62 %, cas normal
+        s, notif, horloge = self.nouvelle()
+        s.enregistrer_principal(17.0, 62.0)
+        for _ in range(200):
+            horloge.t += 60
+            s.enregistrer_principal(17.0, 62.0)
+            s.enregistrer_mesure(12.0, 85.0)
+        self.assertEqual(notif.titres, [])
+
+    def test_arrivee_d_eau(self):
+        s, notif, horloge = self.nouvelle()
+        with mock.patch.object(mc, "ECART_EAU_MAX", 1.5):
+            def minute(hum_vide):
+                horloge.t += 60
+                s.enregistrer_principal(17.0, 62.0)     # ≈ 9,0 g/m³
+                s.enregistrer_mesure(12.0, hum_vide)
+            for _ in range(60):
+                minute(99.0)                            # ≈ 10,6 g/m³ : +1,6
+            for _ in range(5):
+                minute(85.0)                            # bref retour : le compte repart
+            for _ in range(119):
+                minute(99.0)
+            self.assertEqual(notif.titres, [])          # pas encore 2 h d'affilée
+            minute(99.0)
+            minute(99.0)
+            self.assertEqual(notif.titres, ["[ALERTE] Arrivee d'eau probable dans le vide technique"])
+            minute(97.0)                                # +1,4 : dans l'hystérésis
+            minute(85.0)
+        self.assertEqual(notif.titres[1:], ["[OK] Vide technique : plus d'arrivee d'eau"])
+
+    def test_pas_de_comparaison_si_niche_muette(self):
+        s, notif, horloge = self.nouvelle()
+        with mock.patch.object(mc, "ECART_EAU_MAX", 1.5):
+            s.enregistrer_principal(17.0, 62.0)
+            for _ in range(200):
+                horloge.t += 60
+                s.enregistrer_mesure(12.0, 99.0)
+        self.assertEqual(notif.titres, [])
 
 
 class TestSeuils(unittest.TestCase):
@@ -315,7 +346,7 @@ class TestRechargementConfig(unittest.TestCase):
         # Sauvegarde des variables globales modifiées par appliquer_config()
         self.sauvegarde = {k: getattr(mc, k) for k in (
             "port_serie", "fichier_log", "fichier_log2", "NTFY_URL", "NTFY_JETON", "TEMP_MAX",
-            "HUM_MAX", "HUM_VIDE_MAX", "TEMP_HYSTERESIS", "HUM_HYSTERESIS")}
+            "HUM_MAX", "ECART_EAU_MAX", "TEMP_HYSTERESIS", "HUM_HYSTERESIS")}
         self.patch = mock.patch.object(mc.config, "CHEMIN_CONFIG", self.chemin)
         self.patch.start()
 

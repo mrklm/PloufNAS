@@ -8,6 +8,9 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Dashboard : sur écran tactile en mode complet, glissement à gauche ou à droite pour voir les
+  fenêtres une par une en plein écran (disques et CPU regroupés), en boucle avec la vue
+  d'ensemble ; pastilles de position
 - Dashboard : case « Affichage tablette » (paysage) : page à la hauteur de l'écran, graphique
   agrandi, textes et boutons à la taille de l'écran ; téléphone et ordinateur inchangés
 - Vide technique : alerte « arrivée d'eau probable » (air plus chargé en eau que celui de la niche,

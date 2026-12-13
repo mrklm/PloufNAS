@@ -396,3 +396,70 @@ body.tablette .modal .number-row input { min-height: 40px; }
 body.tablette .modal .checkbox { margin: 10px 0; }
 body.tablette .modal .checkbox input { width: 24px; height: 24px; }
 body.tablette .modal .actions button { min-height: 48px; padding: 0 1.6em; font-size: 1em; }
+
+/* ============================================= */
+/* GLISSEMENT : une fenêtre à la fois (tactile)  */
+/* ============================================= */
+/* Écran tactile en mode complet (app.js, afficherVue) : la fenêtre choisie occupe l'écran
+   sous l'en-tête, les autres sont masquées. Souris et vue d'ensemble : rien ne change. */
+body.vue-seule { overflow: hidden; }
+body.vue-seule .top-row, body.vue-seule .bottom-row { visibility: hidden; }
+body.vue-seule .vue-active {
+    visibility: visible;
+    position: fixed; z-index: 5;
+    top: var(--haut-vue, 60px); left: 10px; right: 10px; bottom: 34px;
+    margin: 0; overflow-y: auto;
+}
+/* Cartes : contenu centré et un peu plus grand */
+body.vue-seule .carte.vue-active {
+    display: block; align-content: center; font-size: clamp(1.25em, 2vw, 2.2em);
+}
+body.vue-seule .carte.vue-active .stats-ligne > div { flex: 0 1 14em; }
+/* Graphique : les valeurs à côté (paysage) ou au-dessus (portrait), les courbes remplissent */
+body.vue-seule .ambiance.vue-active {
+    display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+}
+body.vue-seule .ambiance.vue-active .courbes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+body.vue-seule .ambiance.vue-active .chart { flex: 1; height: auto; min-height: 0; }
+body.vue-seule .ambiance.vue-active .values { flex-direction: row; justify-content: center; }
+body.vue-seule .ambiance.vue-active .values .value { width: auto; }
+@media (orientation: landscape) {
+    body.vue-seule .ambiance.vue-active { flex-direction: row; }
+    body.vue-seule .ambiance.vue-active .actuel { flex: 0 0 9em; align-self: center; }
+    body.vue-seule .ambiance.vue-active .values { flex-direction: column; }
+    body.vue-seule .ambiance.vue-active .values .value { width: 100%; }
+}
+/* Disques et CPU ensemble ; la carte du second capteur a sa propre fenêtre */
+body.vue-seule .bottom-row.vue-groupe {
+    display: flex !important; flex-direction: column; gap: 10px; font-size: 1.2em;
+}
+body.vue-seule .bottom-row.vue-groupe .carte-capteur2 { display: none; }
+body.vue-seule .bottom-row.vue-groupe .disks { flex: 1 1 auto; align-content: center; align-items: center; }
+body.vue-seule .bottom-row.vue-groupe .disk img { width: 4em; }
+body.vue-seule .bottom-row.vue-groupe .system { flex-direction: row; }
+body.vue-seule .bottom-row.vue-groupe .system .block { flex: 1; }
+@media (orientation: landscape) {
+    body.vue-seule .bottom-row.vue-groupe { flex-direction: row; }
+    body.vue-seule .bottom-row.vue-groupe .disks { flex: 2 1 0; }
+    body.vue-seule .bottom-row.vue-groupe .system { flex: 1 1 0; flex-direction: column; }
+    body.vue-seule .bottom-row.vue-groupe .system .block { align-content: center; }
+}
+
+/* Pastilles : position dans les fenêtres ; toucher une pastille y va directement */
+.pastilles {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+    display: flex; justify-content: center; gap: 4px; padding: 2px 0 4px;
+    background: var(--bg);
+}
+.pastilles[hidden] { display: none; }
+.pastilles button {
+    width: 28px; height: 28px; padding: 0; border: none; background: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+}
+.pastilles button::before {
+    content: ""; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--fg); opacity: 0.3;
+}
+.pastilles button[aria-current="true"]::before { opacity: 0.9; transform: scale(1.3); }
+/* Vue d'ensemble : la page ne passe pas sous les pastilles */
+body:has(.pastilles:not([hidden])) { padding-bottom: 36px; }

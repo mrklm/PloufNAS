@@ -449,6 +449,8 @@ Le bouton **?**, à droite de **⚙️ Paramètres**, ouvre une aide résumée d
 
 **Affichage tablette** (case dans **Affichage**, à cocher sur la tablette seulement) : pour une tablette posée en paysage. La page occupe toute la hauteur de l'écran, le graphique prend la place libre, et textes, icônes et boutons grandissent avec la largeur de l'écran (boutons d'au moins 48 px, paramètres plus faciles à toucher). Téléphones et ordinateurs, où la case reste décochée, ne changent pas.
 
+**Glissement** (écran tactile, mode complet, sans réglage) : la page s'ouvre normalement (vue d'ensemble). Glissez à gauche ou à droite pour voir les fenêtres une par une en plein écran : Graphique, Statistiques, Événements récents, Vide technique, puis Disques et CPU (regroupés), et retour à la vue d'ensemble (en boucle). Les pastilles en bas indiquent la position ; touchez-en une pour y aller directement. Seules les fenêtres affichées (selon les composants choisis) font partie de la boucle. À la souris, rien ne change.
+
 Ce que signifie l'affichage :
 
 | Affichage | Signification |

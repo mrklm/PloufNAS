@@ -345,7 +345,96 @@ function majAffichageCapteur2() {
         renderStats();
         renderCapteur2();
     }
+    afficherVue(vueCourante);     // la carte du second capteur peut apparaître ou disparaître
 }
+
+// ============================================================
+// GLISSEMENT (écran tactile, mode complet)
+// ============================================================
+// À l'ouverture : la page normale (vue d'ensemble). Un glissement à gauche ou à droite
+// montre les fenêtres une par une, en plein écran, en boucle. Souris : rien ne change.
+const ecranTactile = window.matchMedia('(pointer: coarse)');
+let vueCourante = 0;            // 0 : vue d'ensemble
+
+function glissementActif() {
+    return ecranTactile.matches && document.body.classList.contains('mode-full');
+}
+
+function estAffiche(el) {
+    return !!el && getComputedStyle(el).display !== 'none';
+}
+
+// À calculer hors de toute fenêtre agrandie (elle masque une partie des cartes)
+function vuesDisponibles() {
+    const vues = [{ nom: 'Vue d\'ensemble', el: null }];
+    vues.push({ nom: 'Graphique', el: document.querySelector('.ambiance') });
+    const [stats, evenements] = document.querySelectorAll('.top-row > .carte');
+    if (estAffiche(stats)) vues.push({ nom: 'Statistiques', el: stats });
+    if (estAffiche(evenements)) vues.push({ nom: 'Événements récents', el: evenements });
+    const carte2 = document.getElementById('carteCapteur2');
+    if (estAffiche(carte2)) vues.push({ nom: nomsCapteurs[1], el: carte2 });
+    // Disques et CPU/GPU regroupés dans une seule fenêtre
+    if (['disksBlock', 'cpuBlock', 'gpuBlock'].some(id => estAffiche(document.getElementById(id)))) {
+        vues.push({ nom: 'Disques et CPU', el: document.getElementById('bottomRow'), groupe: true });
+    }
+    return vues;
+}
+
+function afficherVue(i) {
+    const body = document.body;
+    body.classList.remove('vue-seule');
+    document.querySelectorAll('.vue-active').forEach(e => e.classList.remove('vue-active', 'vue-groupe'));
+    const vues = glissementActif() ? vuesDisponibles() : [];
+    vueCourante = vues.length ? ((i % vues.length) + vues.length) % vues.length : 0;
+    const vue = vues[vueCourante];
+    if (vue && vue.el) {
+        window.scrollTo(0, 0);
+        body.scrollTop = 0;             // affichage tablette : c'est le body qui défile
+        const entete = document.querySelector('.header').getBoundingClientRect();
+        body.style.setProperty('--haut-vue', Math.round(entete.bottom + 8) + 'px');
+        body.classList.add('vue-seule');
+        vue.el.classList.add('vue-active');
+        if (vue.groupe) vue.el.classList.add('vue-groupe');
+    }
+    majPastilles(vues);
+}
+
+function majPastilles(vues) {
+    const nav = document.getElementById('pastilles');
+    nav.hidden = vues.length < 2;
+    nav.replaceChildren(...vues.map((v, i) => {
+        const b = creer('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', v.nom);
+        b.title = v.nom;
+        if (i === vueCourante) b.setAttribute('aria-current', 'true');
+        b.addEventListener('click', () => afficherVue(i));
+        return b;
+    }));
+}
+
+let debutGlissement = null;
+document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    // Pas de glissement dans les fenêtres Paramètres et Aide, ni dans un champ
+    debutGlissement = (e.touches.length === 1 && glissementActif()
+        && !e.target.closest('.modal-overlay, input, select, textarea'))
+        ? { x: t.clientX, y: t.clientY, temps: Date.now() } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+    if (!debutGlissement) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - debutGlissement.x;
+    const dy = t.clientY - debutGlissement.y;
+    const rapide = Date.now() - debutGlissement.temps < 800;
+    debutGlissement = null;
+    // Geste nettement horizontal : vers la gauche, fenêtre suivante
+    if (rapide && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+        afficherVue(vueCourante + (dx < 0 ? 1 : -1));
+    }
+}, { passive: true });
+ecranTactile.addEventListener('change', () => afficherVue(0));
+window.addEventListener('resize', () => { if (vueCourante) afficherVue(vueCourante); });
 
 // ============================================================
 // CONFIG PARTAGÉE (config.json sur le NAS)

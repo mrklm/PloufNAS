@@ -49,6 +49,7 @@ function lirePrefs() {
 function enregistrerPrefs() {
     const prefs = {
         mode: document.getElementById('modeSelector').value,
+        tablette: document.getElementById('affichageTablette').checked,
         showDisks: document.getElementById('showDisks').checked,
         showCpu: document.getElementById('showCpu').checked,
         showAnalyse: document.getElementById('showAnalyse').checked,
@@ -69,6 +70,7 @@ function ecrirePrefs(prefs) {
 function appliquerPrefs() {
     const prefs = lirePrefs();
     if (prefs.mode) document.getElementById('modeSelector').value = prefs.mode;
+    document.getElementById('affichageTablette').checked = prefs.tablette === true;
     if (typeof prefs.showDisks === 'boolean') document.getElementById('showDisks').checked = prefs.showDisks;
     if (typeof prefs.showCpu === 'boolean') document.getElementById('showCpu').checked = prefs.showCpu;
     if (typeof prefs.showAnalyse === 'boolean') document.getElementById('showAnalyse').checked = prefs.showAnalyse;
@@ -148,6 +150,7 @@ function initThemes(prefs) {
         memoriserTheme(e.target.value);
     });
     document.getElementById('modeSelector').addEventListener('change', updateModeUI);
+    document.getElementById('affichageTablette').addEventListener('change', updateModeUI);
 }
 
 // ============================================================
@@ -289,6 +292,11 @@ async function applySettings() {
 function updateModeUI() {
     const mode = document.getElementById('modeSelector').value;
     const fullOptions = document.getElementById('fullModeOptions');
+    const tablette = document.getElementById('affichageTablette').checked;
+    if (tablette !== document.body.classList.contains('tablette')) {
+        document.body.classList.toggle('tablette', tablette);
+        appliquerTailleGraphique();
+    }
 
     if (mode === 'basic') {
         document.body.classList.remove('mode-full');
@@ -746,9 +754,30 @@ function dessinerCourbes(data) {
             }
         });
         nommerCourbes();
+        appliquerTailleGraphique();
         chart.update();
     }
 }
+
+// Textes du graphique (dessinés sur un canvas, ils ne suivent pas le CSS) : à la taille
+// de la page, agrandie en affichage tablette
+function appliquerTailleGraphique() {
+    if (!chart) return;
+    const k = parseFloat(getComputedStyle(document.body).fontSize) / 13;
+    const o = chart.options;
+    o.plugins.legend.labels.font.size = Math.round(11 * k);
+    o.plugins.legend.labels.boxWidth = Math.round(15 * k);
+    for (const axe of [o.scales.y, o.scales.y1]) {
+        axe.title.font.size = Math.round(10 * k);
+        axe.ticks.font.size = Math.round(10 * k);
+    }
+    o.scales.x.ticks.font.size = Math.round(9 * k);
+    chart.update('none');
+}
+// Tablette : la taille des textes suit la largeur de l'écran (rotation)
+window.addEventListener('resize', () => {
+    if (document.body.classList.contains('tablette')) appliquerTailleGraphique();
+});
 
 // Ouvertures de porte : zone grisée derrière les courbes, de la couleur du texte du thème.
 // Un point couvre de son heure jusqu'au point suivant (moyennes de 10 min ou d'une heure).

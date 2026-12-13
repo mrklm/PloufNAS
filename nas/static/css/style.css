@@ -331,3 +331,68 @@ body.mode-full .system { margin-bottom: 0; }
     .modal { min-width: auto; width: 95%; font-size: 0.85em; }
 }
 
+
+/* ============================================= */
+/* AFFICHAGE TABLETTE (Paramètres › Affichage)   */
+/* ============================================= */
+/* Tablette posée en paysage : la page remplit l'écran, textes, icônes et boutons suivent
+   la largeur. Uniquement avec la case cochée : téléphone et ordinateur ne changent pas.
+   Placé après les règles « responsive » pour les remplacer. */
+body.tablette {
+    font-size: clamp(14px, 1.3vw, 24px);
+    /* Hauteur fixe : le graphique prend la place restante sans repousser la page */
+    height: 100vh; height: 100dvh; overflow-y: auto;
+    display: flex; flex-direction: column;
+    padding: 0.8vw;
+}
+body.tablette .header { margin-bottom: 0.8vw; }
+body.tablette .header button { min-height: 48px; padding: 0 1.2em; font-size: 1em; }
+body.tablette .header .bouton-aide { min-width: 48px; padding: 0 0.8em; }
+body.tablette .header-actions { gap: 12px; }
+body.tablette .periodes { gap: 10px; margin-bottom: 8px; }
+body.tablette .periodes button { min-height: 44px; padding: 0 1.2em; font-size: 0.95em; }
+
+/* Les rangées se partagent la hauteur de l'écran, le graphique prend la place libre */
+body.tablette .top-row { flex: 3; display: flex; flex-direction: column; min-height: 0; }
+body.tablette .ambiance { flex: 1; min-height: 0; }
+body.tablette .ambiance .nas-icon img { max-width: 6em; }
+body.tablette .ambiance .values .value { font-size: 1.4em; }
+body.tablette .ambiance .courbes { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+body.tablette .ambiance .chart { flex: 1; height: auto; min-height: 10em; }
+
+body.tablette.mode-full .top-row {
+    display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+    gap: 0.8vw; margin-bottom: 0.8vw;
+}
+body.tablette.mode-full.sans-analyse .top-row { grid-template-columns: minmax(0, 1fr); }
+body.tablette.mode-full .ambiance {
+    grid-column: auto; grid-template-columns: 8em minmax(0, 1fr); align-items: stretch;
+}
+body.tablette.mode-full .ambiance .actuel { align-self: center; }
+body.tablette.mode-full .ambiance .values .value { font-size: 1.2em; padding: 0.4em 0.5em; }
+body.tablette.mode-full .ambiance .chart { min-height: 0; }
+body.tablette.mode-full .bottom-row {
+    flex: 2; gap: 0.8vw; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 3fr);
+}
+body.tablette.mode-full .disks { grid-column: span 2; }
+body.tablette.mode-full.avec-carte2 .disks { grid-column: span 1; }
+
+/* Contenu des cartes centré dans la hauteur gagnée */
+body.tablette .carte, body.tablette .system .block { align-content: center; }
+body.tablette .system .block { flex: 1; }
+body.tablette .disks { align-items: center; align-content: center; }
+body.tablette .disk img { width: 3.6em; }
+body.tablette .system .block img { width: 4.2em; }
+body.tablette .icone-bulle, body.tablette .icone-bulle img { width: 4.6em; }
+body.tablette .icone-bulle img { height: 4.6em; }
+body.tablette .bulle { top: calc(4.6em + 12px); }
+
+/* Paramètres et aide : commandes faciles à toucher */
+body.tablette .modal { font-size: 1em; max-width: min(900px, 95%); }
+body.tablette .modal h2 button { min-width: 48px; min-height: 48px; }
+body.tablette .modal details.groupe > summary { padding: 14px 0; }
+body.tablette .modal select,
+body.tablette .modal .number-row input { min-height: 40px; }
+body.tablette .modal .checkbox { margin: 10px 0; }
+body.tablette .modal .checkbox input { width: 24px; height: 24px; }
+body.tablette .modal .actions button { min-height: 48px; padding: 0 1.6em; font-size: 1em; }

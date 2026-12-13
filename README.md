@@ -442,10 +442,12 @@ Le bouton **?**, à droite de **⚙️ Paramètres**, ouvre une aide résumée d
 
 | Section | Contenu | Enregistré |
 |---|---|---|
-| **Affichage** | mode, composants, affichage du second capteur, thème | dans ce navigateur, sans mot de passe |
+| **Affichage** | mode, affichage tablette, composants, affichage du second capteur, thème | dans ce navigateur, sans mot de passe |
 | **Capteurs et alertes** | nombre de capteurs (1 ou 2), seuils climat, alertes système | sur le NAS, mot de passe |
 | **Mesures** | couleurs du graphique, début de l'analyse | sur le NAS, mot de passe |
 | **Export CSV** | téléchargement des mesures | rien (lecture seule) |
+
+**Affichage tablette** (case dans **Affichage**, à cocher sur la tablette seulement) : pour une tablette posée en paysage. La page occupe toute la hauteur de l'écran, le graphique prend la place libre, et textes, icônes et boutons grandissent avec la largeur de l'écran (boutons d'au moins 48 px, paramètres plus faciles à toucher). Téléphones et ordinateurs, où la case reste décochée, ne changent pas.
 
 Ce que signifie l'affichage :
 

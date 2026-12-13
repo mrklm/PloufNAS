@@ -8,6 +8,8 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Dashboard : case « Affichage tablette » (paysage) : page à la hauteur de l'écran, graphique
+  agrandi, textes et boutons à la taille de l'écran ; téléphone et ordinateur inchangés
 - Vide technique : alerte « arrivée d'eau probable » (air plus chargé en eau que celui de la niche,
   au-delà de 1,5 g/m³ pendant 2 h), à la place du seuil d'humidité à 80 %, toujours dépassé
   dans ce lieu plus froid ; la carte affiche l'écart avec la niche et l'humidité min/max

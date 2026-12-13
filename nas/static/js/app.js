@@ -353,11 +353,15 @@ function majAffichageCapteur2() {
 // ============================================================
 // À l'ouverture : la page normale (vue d'ensemble). Un glissement à gauche ou à droite
 // montre les fenêtres une par une, en plein écran, en boucle. Souris : rien ne change.
-const ecranTactile = window.matchMedia('(pointer: coarse)');
+// Écran tactile : déclaré par le navigateur, ou constaté au premier toucher (certaines
+// tablettes se déclarent « souris » : mode « version ordinateur », clavier, stylet…)
+const ecranTactile = window.matchMedia('(any-pointer: coarse)');
+let toucherConstate = false;
 let vueCourante = 0;            // 0 : vue d'ensemble
 
 function glissementActif() {
-    return ecranTactile.matches && document.body.classList.contains('mode-full');
+    return (toucherConstate || ecranTactile.matches || navigator.maxTouchPoints > 0)
+        && document.body.classList.contains('mode-full');
 }
 
 function estAffiche(el) {
@@ -397,6 +401,8 @@ function afficherVue(i) {
         if (vue.groupe) vue.el.classList.add('vue-groupe');
     }
     majPastilles(vues);
+    // Glissements horizontaux pour la page, pas pour le navigateur (retour arrière…)
+    body.classList.toggle('glissement', vues.length > 1);
 }
 
 function majPastilles(vues) {
@@ -415,25 +421,42 @@ function majPastilles(vues) {
 
 let debutGlissement = null;
 document.addEventListener('touchstart', (e) => {
+    if (!toucherConstate) {
+        toucherConstate = true;
+        afficherVue(vueCourante);       // fait apparaître les pastilles
+    }
     const t = e.touches[0];
     // Pas de glissement dans les fenêtres Paramètres et Aide, ni dans un champ
     debutGlissement = (e.touches.length === 1 && glissementActif()
         && !e.target.closest('.modal-overlay, input, select, textarea'))
-        ? { x: t.clientX, y: t.clientY, temps: Date.now() } : null;
+        ? { x: t.clientX, y: t.clientY, temps: Date.now(), finX: t.clientX, finY: t.clientY } : null;
 }, { passive: true });
-document.addEventListener('touchend', (e) => {
+document.addEventListener('touchmove', (e) => {
     if (!debutGlissement) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - debutGlissement.x;
-    const dy = t.clientY - debutGlissement.y;
+    debutGlissement.finX = e.touches[0].clientX;
+    debutGlissement.finY = e.touches[0].clientY;
+}, { passive: true });
+// Certains navigateurs interrompent le toucher (touchcancel) au lieu de le terminer :
+// la dernière position connue suffit
+['touchend', 'touchcancel'].forEach(type => document.addEventListener(type, (e) => {
+    if (!debutGlissement) return;
+    const t = type === 'touchend' && e.changedTouches[0];
+    if (t) {
+        debutGlissement.finX = t.clientX;
+        debutGlissement.finY = t.clientY;
+    }
+    const dx = debutGlissement.finX - debutGlissement.x;
+    const dy = debutGlissement.finY - debutGlissement.y;
     const rapide = Date.now() - debutGlissement.temps < 800;
     debutGlissement = null;
     // Geste nettement horizontal : vers la gauche, fenêtre suivante
     if (rapide && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
         afficherVue(vueCourante + (dx < 0 ? 1 : -1));
     }
-}, { passive: true });
-ecranTactile.addEventListener('change', () => afficherVue(0));
+}, { passive: true }));
+// Navigateurs anciens : addListener au lieu de addEventListener
+(ecranTactile.addEventListener ? ecranTactile.addEventListener.bind(ecranTactile, 'change')
+                               : ecranTactile.addListener.bind(ecranTactile))(() => afficherVue(0));
 window.addEventListener('resize', () => { if (vueCourante) afficherVue(vueCourante); });
 
 // ============================================================

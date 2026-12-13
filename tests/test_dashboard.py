@@ -246,6 +246,15 @@ class TestApi(unittest.TestCase):
         self.assertEqual(self.post({"seuils": {"ecart_eau_max": 50}},
                                    auth("secret123")).status_code, 400)
 
+    def test_page_revérifiée_à_chaque_ouverture(self):
+        # Après une mise à jour, une tablette ne doit pas garder l'ancien app.js en cache
+        for chemin in ("/", "/static/js/app.js", "/static/css/style.css"):
+            r = self.client.get(chemin)
+            self.assertEqual(r.status_code, 200, chemin)
+            self.assertEqual(r.headers["Cache-Control"], "no-cache", chemin)
+            r.close()
+        self.assertEqual(self.client.get("/api").headers["Cache-Control"], "no-store")
+
     def test_get_config_sans_secret(self):
         data = self.client.get("/api/config").get_json()
         texte = json.dumps(data)

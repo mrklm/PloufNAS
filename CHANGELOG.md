@@ -7,10 +7,21 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### À venir
+- Historique CPU et disques (export)
+- joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
+  avec LCD et bouton en facade + capteurs int/ext ?
+
+## [1.6.0] - 2026-12-14
+
+> **Mise à jour :** procédure courante du README, en redémarrant les deux services
+> (`monitor-climat` et `dashboard-climat`). L'ancien réglage `seuils.hum_vide_max` est ignoré.
+
 ### Ajouté
 - Dashboard : sur écran tactile en mode complet, glissement à gauche ou à droite pour voir les
   fenêtres une par une en plein écran (disques et CPU regroupés), en boucle avec la vue
-  d'ensemble ; pastilles de position
+  d'ensemble ; pastilles de position. Fonctionne aussi sur les tablettes qui se déclarent
+  « souris » (iPad, mode « version ordinateur »)
 - Dashboard : case « Affichage tablette » (paysage) : page à la hauteur de l'écran, graphique
   agrandi, textes et boutons à la taille de l'écran ; téléphone et ordinateur inchangés
 - Vide technique : alerte « arrivée d'eau probable » (air plus chargé en eau que celui de la niche,
@@ -35,12 +46,6 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
   second capteur SHT31 (adresse 0x45)
 - Dashboard : export CSV des mesures dans les paramètres (période et précision au choix), avec
   humidité absolue, point de rosée et légende d'interprétation en tête du fichier
-
-### À venir
-- Ajout d'un second capteur pour comparaison ?
-- Historique CPU et disques (export)
-- joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom
-  avec LCD et bouton en facade + capteurs int/ext ?
 
 ### Modifié
 - README : câblage redessiné d'après les vraies cartes (Uno R3, SHT31, LCD), brochage du Nano,
@@ -363,7 +368,8 @@ de démonstration pour le CPU et les disques.
 - Services systemd pour le démarrage automatique
 - Documentation initiale (README)
 
-[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.5.0...HEAD
+[Non publié]: https://github.com/mrklm/PloufNAS/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/mrklm/PloufNAS/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mrklm/PloufNAS/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mrklm/PloufNAS/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/mrklm/PloufNAS/compare/v1.2.0...v1.3.0

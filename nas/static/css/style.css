@@ -403,6 +403,9 @@ body.tablette .modal .actions button { min-height: 48px; padding: 0 1.6em; font-
 /* Écran tactile en mode complet (app.js, afficherVue) : la fenêtre choisie occupe l'écran
    sous l'en-tête, les autres sont masquées. Souris et vue d'ensemble : rien ne change. */
 body.vue-seule { overflow: hidden; }
+/* Glissement actif : le navigateur garde le défilement vertical et le zoom, la page
+   reçoit les gestes horizontaux */
+body.glissement { touch-action: pan-y pinch-zoom; }
 body.vue-seule .top-row, body.vue-seule .bottom-row { visibility: hidden; }
 body.vue-seule .vue-active {
     visibility: visible;

@@ -1,4 +1,4 @@
-# 💧 PloufNAS
+# <img src="assets/ploufnas.png" alt="" height="40"> PloufNAS
 
 > [!NOTE]
 > ✅ **Version 1.6.0 — stable.** Validée en conditions réelles sur OpenMediaVault 8 (Debian 13) : capteur SHT31 sur Arduino, second SHT31 facultatif (vide technique), processeur Intel Core i3, RAID de 5 disques WD Red et SSD système. Alertes climat, matériel (CPU, disques, SMART, alerte si un disque n'est plus détecté), redémarrage du NAS et mise à jour depuis les versions précédentes testés. Dashboard testé sur ordinateur, téléphone et tablette (glissement entre les fenêtres).

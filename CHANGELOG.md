@@ -7,6 +7,10 @@ et ce projet adhère au [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Icône PloufNAS : en-tête du dashboard (à la hauteur du titre), onglet du navigateur,
+  écran d'accueil du téléphone ou de la tablette, README
+
 ### À venir
 - Historique CPU et disques (export)
 - joindre un fichier STL pour mettre l'arduino dans le compartiement cdrom

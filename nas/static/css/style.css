@@ -22,6 +22,8 @@ body {
 .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .header h1 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
 .header h1 .title { font-size: 1.5em; }
+/* Icône à la hauteur des lettres : la barre ne grandit pas */
+.header h1 .logo { height: 1em; width: auto; vertical-align: -0.12em; margin-right: 0.25em; }
 .header h1 .version { font-size: 0.8em; opacity: 0.5; font-weight: normal; }
 .header button {
     padding: 6px 14px; border-radius: 5px;
